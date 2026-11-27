@@ -1,10 +1,11 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.ListSetting;
-
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandler;
@@ -19,14 +20,7 @@ import net.minecraft.network.protocol.Packet;
 
 public class FakelagModule
 extends Module {
-    private static final byte[] S_240BF9C5 = new byte[]{42, 35, 33, 42, 43, 47, 43, 29, 36, 35, 41, 39, 46, 35, 37};  // XOR0x42 "hachimi_fakelag"
-    private static final byte[] S_228D2DDD = new byte[]{4, 35, 41, 39, 14, 35, 37};  // XOR0x42 "FakeLag"
-    private static final byte[] S_3EDC963 = new byte[]{6, 39, 46, 35, 59};  // XOR0x42 "Delay"
-    private static final byte[] S_2BCE4293 = new byte[]{50, 35, 33, 41, 39, 54, 29, 42, 35, 44, 38, 46, 39, 48};  // XOR0x42 "packet_handler"
-    private static final byte[] S_2031851C = new byte[]{39, 44, 33, 45, 38, 39, 48};  // XOR0x42 "encoder"
-    private static final byte[] S_2C0B7D03 = new byte[]{33, 42, 35, 44, 44, 39, 46};  // XOR0x42 "channel"
-    private static final byte[] S_8CDAC1B = new byte[]{42, 35, 49, 42, 1, 45, 38, 39};  // XOR0x42 "hashCode"
-    private static final byte[] S_5A113637 = new byte[]{42, 35, 33, 42, 43, 47, 43, 111, 36, 35, 41, 39, 46, 35, 37};  // XOR0x42 "hachimi-fakelag"
+    private static final String HANDLER_NAME;
     private final ListSetting delay = new ListSetting("Delay", 250, 50, 2000);
     private final Queue<Delayed> queue = new ConcurrentLinkedQueue<Delayed>();
     private ChannelDuplexHandler handler;
@@ -34,17 +28,9 @@ extends Module {
     private Thread worker;
     private volatile boolean running;
 
-    private void drain() {
-        Delayed d;
-        long now = System.currentTimeMillis();
-        while ((d = this.queue.peek()) != null && now >= d.at) {
-            this.queue.poll();
-            this.send(d);
-        }
-    }
-
     public FakelagModule() {
         super("FakeLag", Category.MISC);
+        this.subscribeWorldChange(this::hWorldChange);
         this.values.add(this.delay);
     }
 
@@ -61,48 +47,28 @@ extends Module {
         this.channel = null;
     }
 
-    private void startWorker() {
-        this.running = true;
-        this.worker = new Thread(new Runnable(){
-
-            @Override
-            public void run() {
-                while (FakelagModule.this.running) {
-                    try {
-                        FakelagModule.this.drain();
-                        Thread.sleep(5L);
-                    }
-                    catch (InterruptedException e) {
-                        break;
-                    }
-                    catch (Throwable throwable) {
-                    }
-                }
-            }
-        }, "hachimi-fakelag");
-        this.worker.setDaemon(true);
-        this.worker.start();
-    }
-
-    private void stopWorker() {
-        this.running = false;
-        if (this.worker != null) {
-            this.worker.interrupt();
-            try {
-                this.worker.join(1000L);
-            }
-            catch (InterruptedException interruptedException) {
-                // empty catch block
-            }
-            this.worker = null;
-        }
-    }
-
-    private void flushAll() {
+    private void drain() {
         Delayed d;
-        while ((d = this.queue.poll()) != null) {
+        long now = System.currentTimeMillis();
+        while ((d = this.queue.peek()) != null && now >= d.at) {
+            this.queue.poll();
             this.send(d);
         }
+    }
+
+    @Override
+    public void onEnable() {
+        this.queue.clear();
+        this.inject();
+        this.startWorker();
+    }
+
+    @Override
+    public void onDisable() {
+        this.stopWorker();
+        this.flushAll();
+        this.remove();
+        this.queue.clear();
     }
 
     private static Channel channelOf(Connection conn) {
@@ -130,6 +96,39 @@ extends Module {
             }
         }
         return null;
+    }
+
+    private void stopWorker() {
+        this.running = false;
+        if (this.worker != null) {
+            this.worker.interrupt();
+            try {
+                this.worker.join(1000L);
+            }
+            catch (InterruptedException interruptedException) {
+                // empty catch block
+            }
+            this.worker = null;
+        }
+    }
+
+    private void flushAll() {
+        Delayed d;
+        while ((d = this.queue.poll()) != null) {
+            this.send(d);
+        }
+    }
+
+    private void send(Delayed d) {
+        try {
+            if (d.ctx != null && d.ctx.channel().isActive()) {
+                d.ctx.write(d.packet, d.promise);
+                d.ctx.flush();
+            }
+        }
+        catch (Throwable throwable) {
+            // empty catch block
+        }
     }
 
     private void inject() {
@@ -173,40 +172,35 @@ extends Module {
         }
     }
 
-    private void send(Delayed d) {
-        try {
-            if (d.ctx != null && d.ctx.channel().isActive()) {
-                d.ctx.write(d.packet, d.promise);
-                d.ctx.flush();
-            }
-        }
-        catch (Throwable throwable) {
-            // empty catch block
-        }
-    }
-
-    @Override
-    public void onDisable() {
-        this.stopWorker();
-        this.flushAll();
-        this.remove();
-        this.queue.clear();
-    }
-
-    @Override
-    public void onEnable() {
-        this.queue.clear();
-        this.inject();
-        this.startWorker();
-    }
-
-    @Override
-    public void onWorldChange() {
+    private void hWorldChange() {
         this.queue.clear();
         this.remove();
         if (this.enabled) {
             this.inject();
         }
+    }
+
+    private void startWorker() {
+        this.running = true;
+        this.worker = new Thread(new Runnable(){
+
+            @Override
+            public void run() {
+                while (FakelagModule.this.running) {
+                    try {
+                        FakelagModule.this.drain();
+                        Thread.sleep(5L);
+                    }
+                    catch (InterruptedException e) {
+                        break;
+                    }
+                    catch (Throwable throwable) {
+                    }
+                }
+            }
+        }, "hachimi-fakelag");
+        this.worker.setDaemon(true);
+        this.worker.start();
     }
 
     private static final class Delayed {

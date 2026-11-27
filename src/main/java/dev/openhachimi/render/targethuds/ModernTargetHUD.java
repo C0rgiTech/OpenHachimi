@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.render.targethuds;
 
@@ -7,47 +7,30 @@ import dev.openhachimi.hud.DraggedHUDManager;
 import dev.openhachimi.hud.RenderableHud;
 import dev.openhachimi.modules.AimassistModule;
 import dev.openhachimi.modules.KillauraModule;
+import dev.openhachimi.modules.ModuleManager;
 import dev.openhachimi.modules.NicknameModule;
 import dev.openhachimi.modules.TargethudModule;
-import dev.openhachimi.render.ShaderUniforms;
-
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Supplier;
-
-import dev.openhachimi.modules.ModuleManager;
+import dev.openhachimi.utils.render.GradientRoundedRectRenderer;
+import dev.openhachimi.utils.render.RenderContext;
+import dev.openhachimi.utils.render.RenderUtil;
 import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.utils.render.font.FontManager;
 import dev.openhachimi.utils.render.shader.RoundRectRender;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 public class ModernTargetHUD
 implements RenderableHud {
-    private static final byte[] S_7583DA68 = new byte[]{3, 54, 54, 35, 33, 41};  // XOR0x42 "Attack"
-    private static final byte[] S_10125 = new byte[]{3, 43, 47};  // XOR0x42 "Aim"
-    private static final byte[] S_1184BE = new byte[]{103, 108, 115, 36};  // XOR0x42 "%.1f"
-    private static final byte[] S_41C3518B = new byte[]{103, 108, 115, 36, 98, 47};  // XOR0x42 "%.1f m"
-    private static final byte[] S_26F774A = new byte[]{105, 103, 108, 114, 36};  // XOR0x42 "+%.0f"
-    private static final byte[] S_28BA66B = new byte[]{111, 103, 108, 115, 36};  // XOR0x42 "-%.1f"
-    private static final byte[] S_26F7769 = new byte[]{105, 103, 108, 115, 36};  // XOR0x42 "+%.1f"
-    private static final byte[] S_0 = new byte[0];
-    private static final byte[] S_2026 = new byte[]{(byte)160, (byte)194, (byte)228};
     private Player target;
     private int lastTargetId = -1;
     private int lastHurtTime;
@@ -66,14 +49,30 @@ implements RenderableHud {
     private static final DraggedHUDManager.Draggable OWNER = new DraggedHUDManager.Draggable(){};
     private long c2LastAttackTime;
 
-    private static float approach(float current, float targetValue, float speed, float dt) {
-        float f = 0;
-        float factor = 1.0f - (float)Math.exp(-speed * dt);
-        current += (targetValue - current) * factor;
-        if (Math.abs(targetValue - f) < 5.0E-4f) {
-            return targetValue;
+    private static String trim(Font font, String text, float maxWidth) {
+        int step;
+        if (text == null) {
+            return "";
         }
-        return current;
+        if (ModernTargetHUD.textWidth(font, text) <= maxWidth) {
+            return text;
+        }
+        String ellipsis = "\u2026";
+        float ellipsisW = ModernTargetHUD.textWidth(font, ellipsis);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length(); i += step) {
+            char c = text.charAt(i);
+            step = 1;
+            if (c == '\u00a7' && i + 1 < text.length()) {
+                step = 2;
+            }
+            if (ModernTargetHUD.textWidth(font, sb.toString() + text.substring(i, i + step)) + ellipsisW > maxWidth) break;
+            sb.append(text, i, i + step);
+        }
+        while (sb.length() > 0 && sb.charAt(sb.length() - 1) == '\u00a7') {
+            sb.setLength(sb.length() - 1);
+        }
+        return sb + ellipsis;
     }
 
     private void spawnChip(float delta) {
@@ -97,47 +96,35 @@ implements RenderableHud {
         return (int)((float)a + (float)(b - a) * t);
     }
 
-    private static String trim(Font font, String text, float maxWidth) {
-        int step;
-        if (text == null) {
-            return "";
+    private static float stag(float p, float d) {
+        float t = (p - d) / (1.0f - d);
+        if (t < 0.0f) {
+            t = 0.0f;
         }
-        if (ModernTargetHUD.textWidth(font, text) <= maxWidth) {
-            return text;
+        if (t > 1.0f) {
+            t = 1.0f;
         }
-        String ellipsis = "…";
-        float ellipsisW = ModernTargetHUD.textWidth(font, ellipsis);
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < text.length(); i += step) {
-            char c = text.charAt(i);
-            step = 1;
-            if (c == '§' && i + 1 < text.length()) {
-                step = 2;
-            }
-            if (ModernTargetHUD.textWidth(font, sb.toString() + text.substring(i, i + step)) + ellipsisW > maxWidth) break;
-            sb.append(text, i, i + step);
-        }
-        while (sb.length() > 0 && sb.charAt(sb.length() - 1) == '§') {
-            sb.setLength(sb.length() - 1);
-        }
-        return sb + ellipsis;
+        return t * t * (3.0f - 2.0f * t);
     }
 
-    private static int argb(int a, int r, int g, int b) {
-        if (a < 0) {
-            a = 0;
+    private static void drawSweep(GuiGraphics g, float bx, float yTop, float yBot, float halfW, float slant, float alpha) {
+        if (alpha <= 0.003f) {
+            return;
         }
-        if (a > 255) {
-            a = 255;
-        }
-        return a << 24 | r << 16 | g << 8 | b;
+        int peak = (int)(255.0f * Math.max(0.0f, Math.min(1.0f, alpha)));
+        int clear = 0;
+        int solid = peak << 24 | 0xFFFFFF;
+        float height = yBot - yTop;
+        RenderUtil.drawGradientRoundedRect(g, bx - halfW + slant, yTop, halfW, height, 0.0f, clear, solid, true);
+        RenderUtil.drawGradientRoundedRect(g, bx, yTop, halfW, height, 0.0f, solid, clear, true);
     }
 
-    private static float textWidth(Font font, String text) {
+    private static void drawText(GuiGraphics g, Font font, String text, float x, float y, int color) {
         if (font != null) {
-            return font.getStringWidth(text);
+            font.drawStringWithShadow(g, text, x, y, color);
+        } else {
+            g.drawString(Minecraft.getInstance().font, text, (int)x, (int)(y + 3.0f), color);
         }
-        return Minecraft.getInstance().font.width(text);
     }
 
     private static void spring(float[] s, float targetV, float k, float c, float dt) {
@@ -156,7 +143,7 @@ implements RenderableHud {
 
     @Override
     public void render(GuiGraphics g, float partialTick, TargethudModule config) {
-        float f = 0;
+        float f;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             return;
@@ -174,7 +161,7 @@ implements RenderableHud {
         if (dt > 0.05f) {
             dt = 0.05f;
         }
-        LivingEntity found = null;
+        Player found = null;
         if (mc.screen instanceof ChatScreen) {
             found = mc.player;
         } else {
@@ -207,7 +194,7 @@ implements RenderableHud {
             }
         }
         if (found != null) {
-            this.target = (Player) found;
+            this.target = found;
             this.lastSeenMs = now;
         }
         boolean show = this.target != null && now - this.lastSeenMs < 350L;
@@ -280,7 +267,7 @@ implements RenderableHud {
         if (show && mc.screen instanceof ChatScreen) {
             double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
             double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
-            boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().getWindow(), (int)0) == 1;
+            boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().handle(), (int)0) == 1;
             DraggedHUDManager.updateMouse(mouseX, mouseY, mouseDown);
             DraggedHUDManager.offer(OWNER, baseX, baseY, fullW, h);
             if (DraggedHUDManager.isActive(OWNER)) {
@@ -300,10 +287,10 @@ implements RenderableHud {
         float cx = x + animW / 2.0f;
         float cy = y + h / 2.0f;
         float scale = (0.88f + 0.12f * sp) * (1.0f + 0.02f * this.flash);
-        g.pose().pushPose();
-        g.pose().translate(cx, cy, 0.0f);
-        g.pose().scale(scale, scale, 1.0f);
-        g.pose().translate(-cx, -cy, 0.0f);
+        g.pose().pushMatrix();
+        g.pose().translate(cx, cy);
+        g.pose().scale(scale, scale);
+        g.pose().translate(-cx, -cy);
         int sc = ModernTargetHUD.argb((int)(30.0f * fade), 0, 0, 0);
         ModernTargetHUD.fillRounded(g, x - 2.4f, y - 2.4f + 1.4f, animW + 4.8f, h + 4.8f, r + 1.92f, sc, sc, false);
         ModernTargetHUD.fillRounded(g, x - 0.8f, y - 0.8f, animW + 1.6f, h + 1.6f, r + 0.8f, ModernTargetHUD.argb((int)(78.0f * fade), 255, 255, 255), ModernTargetHUD.argb((int)(15.0f * fade), 255, 255, 255), false);
@@ -312,7 +299,7 @@ implements RenderableHud {
         int cardBot = ModernTargetHUD.argb((int)(226.0f * fade), ModernTargetHUD.lerpI(26, 62, fl), ModernTargetHUD.lerpI(26, 28, fl), ModernTargetHUD.lerpI(30, 32, fl));
         ModernTargetHUD.fillRounded(g, x, y, animW, h, r, cardTop, cardBot, false);
         if (Math.abs(sp - 1.0f) < 0.03f && this.sweepClock >= 0.0f) {
-            float f2 = 0;
+            float f2;
             float ph = this.sweepClock % 3.8f;
             if (f2 < 0.9f) {
                 float prog = ph / 0.9f;
@@ -326,19 +313,19 @@ implements RenderableHud {
         float ay = y + 10.0f;
         float avA = fade * ModernTargetHUD.stag(fadeP, 0.1f);
         if (avA > 0.02f && this.target instanceof AbstractClientPlayer) {
-            ResourceLocation skin = ((AbstractClientPlayer)this.target).getSkinTextureLocation();
+            Identifier skin = ((AbstractClientPlayer)this.target).getSkin().body().texturePath();
             float acx = ax + 15.0f;
             float acy = ay + 15.0f;
             float ap = Math.max(0.02f, Math.min(this.avatarSpring[0], 1.3f));
-            g.pose().pushPose();
-            g.pose().translate(acx, acy, 0.0f);
-            g.pose().scale(ap, ap, 1.0f);
-            g.pose().translate(-acx, -acy, 0.0f);
+            g.pose().pushMatrix();
+            g.pose().translate(acx, acy);
+            g.pose().scale(ap, ap);
+            g.pose().translate(-acx, -acy);
             int ringC = ModernTargetHUD.argb((int)(45.0f * avA), 255, 255, 255);
             ModernTargetHUD.fillRounded(g, ax - 1.0f, ay - 1.0f, 32.0f, 32.0f, 10.0f, ringC, ringC, false);
             ModernTargetHUD.drawRoundedTexture(g, skin, ax, ay, 30.0f, 9.0f, 0.125f, 0.125f, 0.125f, 1.0f, 1.0f, 1.0f, avA);
             ModernTargetHUD.drawRoundedTexture(g, skin, ax, ay, 30.0f, 9.0f, 0.625f, 0.125f, 0.125f, 1.0f, 1.0f, 1.0f, avA);
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
         float contentX = x + 50.0f;
         float contentR = x + animW - 12.0f;
@@ -358,9 +345,9 @@ implements RenderableHud {
         }
         if (s2 > 0.03f && contentW > 8.0f) {
             int subA = (int)(205.0f * fade * s2);
-            g.pose().pushPose();
-            g.pose().translate(contentX, y + 24.5f + (1.0f - s2) * 3.5f, 0.0f);
-            g.pose().scale(0.78f, 0.78f, 1.0f);
+            g.pose().pushMatrix();
+            g.pose().translate(contentX, y + 24.5f + (1.0f - s2) * 3.5f);
+            g.pose().scale(0.78f, 0.78f);
             String distText = String.format("%.1f m", Float.valueOf(mc.player.distanceTo((Entity)this.target)));
             ModernTargetHUD.drawText(g, font, distText, 0.0f, 0.0f, ModernTargetHUD.argb(subA, 152, 152, 157));
             float absorb = this.target.getAbsorptionAmount();
@@ -368,7 +355,7 @@ implements RenderableHud {
                 String abText = String.format("+%.0f", Float.valueOf(absorb));
                 ModernTargetHUD.drawText(g, font, abText, contentW / 0.78f - ModernTargetHUD.textWidth(font, abText), 0.0f, ModernTargetHUD.argb(subA, 255, 214, 10));
             }
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
         if (s3 > 0.03f && contentW > 8.0f) {
             float by = y + 38.0f + (1.0f - s3) * 3.5f;
@@ -399,19 +386,41 @@ implements RenderableHud {
             float chipX = contentR + ft.drift * rise;
             float chipY = y + 4.0f - rise * 18.0f;
             int col = ft.heal ? ModernTargetHUD.argb((int)(255.0f * ca), 48, 209, 88) : ModernTargetHUD.argb((int)(255.0f * ca), 255, 69, 58);
-            g.pose().pushPose();
-            g.pose().translate(chipX, chipY, 0.0f);
+            g.pose().pushMatrix();
+            g.pose().translate(chipX, chipY);
             float cs = 0.8f * Math.max(pop, 0.05f);
-            g.pose().scale(cs, cs, 1.0f);
+            g.pose().scale(cs, cs);
             ModernTargetHUD.drawText(g, font, ft.text, -ModernTargetHUD.textWidth(font, ft.text), 0.0f, col);
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
-    private static void drawRoundedTexture(GuiGraphics g, ResourceLocation tex, float x, float y, float size, float radius, float u0, float v0, float uvSize, float tintR, float tintG, float tintB, float alpha) {
-        g.flush();
-        RoundRectRender.roundedTexture(g.pose().last().pose(), tex, x, y, size, radius, u0, v0, uvSize, tintR, tintG, tintB, alpha);
+    private static float approach(float current, float targetValue, float speed, float dt) {
+        float f;
+        float factor = 1.0f - (float)Math.exp(-speed * dt);
+        current += (targetValue - current) * factor;
+        if (Math.abs(targetValue - f) < 5.0E-4f) {
+            return targetValue;
+        }
+        return current;
+    }
+
+    private static int argb(int a, int r, int g, int b) {
+        if (a < 0) {
+            a = 0;
+        }
+        if (a > 255) {
+            a = 255;
+        }
+        return a << 24 | r << 16 | g << 8 | b;
+    }
+
+    private static float textWidth(Font font, String text) {
+        if (font != null) {
+            return font.getStringWidth(text);
+        }
+        return Minecraft.getInstance().font.width(text);
     }
 
     private static void fillRounded(GuiGraphics g, float x, float y, float w, float h, float radius, int col0, int col1, boolean horizontal) {
@@ -422,131 +431,14 @@ implements RenderableHud {
         if (r < 0.0f) {
             r = 0.0f;
         }
-        g.flush();
-        Matrix4f matrix = g.pose().last().pose();
-        if (ShaderUniforms.draw(matrix, x, y, w, h, r, col0, col1, horizontal ? 2 : 1)) {
+        if (GradientRoundedRectRenderer.draw(RenderContext.matrix(), x, y, w, h, r, col0, col1, horizontal ? 2 : 1)) {
             return;
         }
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.disableDepthTest();
-        RenderSystem.setShader((Supplier)new Supplier<ShaderInstance>(){
-
-            @Override
-            public ShaderInstance get() {
-                return GameRenderer.getPositionColorShader();
-            }
-        });
-        float ca0 = (float)(col0 >>> 24) / 255.0f;
-        float cr0 = (float)(col0 >> 16 & 0xFF) / 255.0f;
-        float cg0 = (float)(col0 >> 8 & 0xFF) / 255.0f;
-        float cb0 = (float)(col0 & 0xFF) / 255.0f;
-        float ca1 = (float)(col1 >>> 24) / 255.0f;
-        float cr1 = (float)(col1 >> 16 & 0xFF) / 255.0f;
-        float cg1 = (float)(col1 >> 8 & 0xFF) / 255.0f;
-        float cb1 = (float)(col1 & 0xFF) / 255.0f;
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.getBuilder();
-        buf.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        float ccx = x + w / 2.0f;
-        float ccy = y + h / 2.0f;
-        buf.vertex(matrix, ccx, ccy, 0.0f).color((cr0 + cr1) / 2.0f, (cg0 + cg1) / 2.0f, (cb0 + cb1) / 2.0f, (ca0 + ca1) / 2.0f).endVertex();
-        float[] pcx = new float[]{x + w - r, x + w - r, x + r, x + r};
-        float[] pcy = new float[]{y + r, y + h - r, y + h - r, y + r};
-        int steps = 10;
-        float fx = 0.0f;
-        float fy = 0.0f;
-        float fr = 0.0f;
-        float fg = 0.0f;
-        float fb = 0.0f;
-        float fa = 0.0f;
-        boolean first = true;
-        for (int c = 0; c < 4; ++c) {
-            for (int i = 0; i <= steps; ++i) {
-                double ang = Math.toRadians((double)c * 90.0 + (double)i * 90.0 / (double)steps);
-                float px = pcx[c] + (float)Math.sin(ang) * r;
-                float py = pcy[c] - (float)Math.cos(ang) * r;
-                float t = horizontal ? (px - x) / w : (py - y) / h;
-                float f = t;
-                if (t < 0.0f) {
-                    t = 0.0f;
-                }
-                if (t > 1.0f) {
-                    t = 1.0f;
-                }
-                float vr = cr0 + (cr1 - cr0) * t;
-                float vg = cg0 + (cg1 - cg0) * t;
-                float vb = cb0 + (cb1 - cb0) * t;
-                float va = ca0 + (ca1 - ca0) * t;
-                buf.vertex(matrix, px, py, 0.0f).color(vr, vg, vb, va).endVertex();
-                if (!first) continue;
-                fx = px;
-                fy = py;
-                fr = vr;
-                fg = vg;
-                fb = vb;
-                fa = va;
-                first = false;
-            }
-        }
-        buf.vertex(matrix, fx, fy, 0.0f).color(fr, fg, fb, fa).endVertex();
-        tess.end();
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
+        RenderUtil.drawGradientRoundedRect(g, x, y, w, h, r, col0, col1, horizontal);
     }
 
-    private static void drawSweep(GuiGraphics g, float bx, float yTop, float yBot, float halfW, float slant, float alpha) {
-        if (alpha <= 0.003f) {
-            return;
-        }
-        g.flush();
-        Matrix4f matrix = g.pose().last().pose();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.disableDepthTest();
-        RenderSystem.setShader((Supplier)new Supplier<ShaderInstance>(){
-
-            @Override
-            public ShaderInstance get() {
-                return GameRenderer.getPositionColorShader();
-            }
-        });
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.getBuilder();
-        buf.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-        for (int c = -1; c <= 1; ++c) {
-            float colA = c == 0 ? alpha : 0.0f;
-            float colX = bx + (float)c * halfW;
-            buf.vertex(matrix, colX + slant, yTop, 0.0f).color(1.0f, 1.0f, 1.0f, colA).endVertex();
-            buf.vertex(matrix, colX - slant, yBot, 0.0f).color(1.0f, 1.0f, 1.0f, colA).endVertex();
-        }
-        tess.end();
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
-    }
-
-    private static void drawText(GuiGraphics g, Font font, String text, float x, float y, int color) {
-        RenderSystem.disableDepthTest();
-        if (font != null) {
-            font.drawStringWithShadow(g, text, x, y, color);
-        } else {
-            g.drawString(Minecraft.getInstance().font, text, (int)x, (int)(y + 3.0f), color);
-        }
-        g.flush();
-        RenderSystem.enableDepthTest();
-    }
-
-    private static float stag(float p, float d) {
-        float t = (p - d) / (1.0f - d);
-        if (t < 0.0f) {
-            t = 0.0f;
-        }
-        if (t > 1.0f) {
-            t = 1.0f;
-        }
-        return t * t * (3.0f - 2.0f * t);
+    private static void drawRoundedTexture(GuiGraphics g, Identifier tex, float x, float y, float size, float radius, float u0, float v0, float uvSize, float tintR, float tintG, float tintB, float alpha) {
+        RoundRectRender.roundedTexture(RenderContext.matrix(), tex, x, y, size, radius, u0, v0, uvSize, tintR, tintG, tintB, alpha);
     }
 
     private static int[] appleHealth(float ratio, float flash) {

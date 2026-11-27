@@ -1,12 +1,12 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.settings;
 
+import dev.openhachimi.settings.Setting;
 
 public class ModeSetting
 extends Setting<String> {
-    private static final byte[] S_574 = new byte[]{110, 98};  // XOR0x42 ", "
     private String[] modes;
     private int index;
     public float animHover;
@@ -35,12 +35,17 @@ extends Setting<String> {
         }
     }
 
-    public boolean isMode(String m) {
-        return ((String)this.get()).equals(m);
-    }
-
     public String[] getModes() {
         return (String[])this.modes.clone();
+    }
+
+    @Override
+    public String getDisplay() {
+        return (String)this.value;
+    }
+
+    public boolean isMode(String m) {
+        return ((String)this.get()).equals(m);
     }
 
     @Override
@@ -71,11 +76,6 @@ extends Setting<String> {
             sb.append(this.modes[i]);
         }
         return sb.toString();
-    }
-
-    @Override
-    public String getDisplay() {
-        return (String)this.value;
     }
 }
 

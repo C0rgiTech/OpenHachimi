@@ -1,22 +1,24 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
-import net.minecraft.client.ParticleStatus;
+import net.minecraft.server.level.ParticleStatus;
 
 public class FpsboostModule
 extends Module {
-    private static final byte[] S_545FB45A = new byte[]{4, 50, 49, 0, 45, 45, 49, 54};  // XOR0x42 "FpsBoost"
     private final List<Runnable> restorers = new ArrayList<Runnable>();
 
     public FpsboostModule() {
         super("FpsBoost", Category.RENDER);
+        this.subscribeWorldChange(this::hWorldChange);
     }
 
     public void apply() {
@@ -49,13 +51,23 @@ extends Module {
             return;
         }
         try {
-            Object old = option.get();
-            this.restorers.add(() -> ((OptionInstance)option).set(old)); // raw cast: T is erased here
+            T old = option.get();
+            this.restorers.add(() -> option.set(old));
             option.set(value);
         }
         catch (Throwable throwable) {
             // empty catch block
         }
+    }
+
+    @Override
+    public void onEnable() {
+        this.apply();
+    }
+
+    @Override
+    public void onDisable() {
+        this.restore();
     }
 
     public void restore() {
@@ -72,18 +84,7 @@ extends Module {
         }
     }
 
-    @Override
-    public void onDisable() {
-        this.restore();
-    }
-
-    @Override
-    public void onEnable() {
-        this.apply();
-    }
-
-    @Override
-    public void onWorldChange() {
+    private void hWorldChange() {
         this.restore();
         if (this.enabled) {
             this.apply();

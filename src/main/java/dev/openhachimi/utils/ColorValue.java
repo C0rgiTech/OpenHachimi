@@ -1,15 +1,13 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils;
 
 import dev.openhachimi.settings.ListSetting;
-
 import java.util.Locale;
 
 public class ColorValue
 extends ListSetting {
-    private static final byte[] S_1FEC370 = new byte[]{97, 103, 114, 116, 26};  // XOR0x42 "#%06X"
 
     public ColorValue(String name, int rgb) {
         super(name, rgb & 0xFFFFFF, 0, 0xFFFFFF);
@@ -18,6 +16,10 @@ extends ListSetting {
     @Override
     public void set(Integer val) {
         super.set(val == null ? Integer.valueOf(0) : val);
+    }
+
+    public int rgb() {
+        return (Integer)this.value & 0xFFFFFF;
     }
 
     public int argb(float alpha) {
@@ -34,10 +36,6 @@ extends ListSetting {
     @Override
     public String getDisplay() {
         return String.format(Locale.ROOT, "#%06X", (Integer)this.value & 0xFFFFFF);
-    }
-
-    public int rgb() {
-        return (Integer)this.value & 0xFFFFFF;
     }
 }
 

@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.hud;
 
@@ -48,8 +48,16 @@ public final class DraggedHUDManager {
         DraggedHUDManager.offer(who, x, y, w, h, 0);
     }
 
+    public static boolean anyActive() {
+        return active != null;
+    }
+
     public static float grabOffsetX() {
         return grabDX;
+    }
+
+    public static float grabOffsetY() {
+        return grabDY;
     }
 
     public static void updateMouse(double mx, double my, boolean down) {
@@ -57,14 +65,6 @@ public final class DraggedHUDManager {
         mouseY = my;
         mouseDown = down;
         sawMouse = true;
-    }
-
-    public static float grabOffsetY() {
-        return grabDY;
-    }
-
-    public static boolean anyActive() {
-        return active != null;
     }
 
     public static void commitForFrame() {

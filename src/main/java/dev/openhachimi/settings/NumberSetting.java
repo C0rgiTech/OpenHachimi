@@ -1,20 +1,14 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.settings;
 
+import dev.openhachimi.settings.Setting;
 
 public class NumberSetting
 extends Setting<Float> {
-    private static final byte[] S_1184DD = new byte[]{103, 108, 112, 36};  // XOR0x42 "%.2f"
     public float min;
     public float max;
-
-    public void setByMouse(int mouseX, int x, int width) {
-        float percent = (float)(mouseX - x) / (float)width;
-        percent = Math.max(0.0f, Math.min(1.0f, percent));
-        this.value = Float.valueOf(this.min + (this.max - this.min) * percent);
-    }
 
     public NumberSetting(String name, float val, float min, float max) {
         super(name, Float.valueOf(val));
@@ -40,15 +34,21 @@ extends Setting<Float> {
         this.value = Float.valueOf(this.min + (this.max - this.min) * p);
     }
 
-    @Override
-    public void click(int mouseX, int mouseY, int x, int width) {
+    public void setByMouse(int mouseX, int x, int width) {
         float percent = (float)(mouseX - x) / (float)width;
-        this.setPercent(percent);
+        percent = Math.max(0.0f, Math.min(1.0f, percent));
+        this.value = Float.valueOf(this.min + (this.max - this.min) * percent);
     }
 
     @Override
     public String getDisplay() {
         return String.format("%.2f", this.value);
+    }
+
+    @Override
+    public void click(int mouseX, int mouseY, int x, int width) {
+        float percent = (float)(mouseX - x) / (float)width;
+        this.setPercent(percent);
     }
 }
 

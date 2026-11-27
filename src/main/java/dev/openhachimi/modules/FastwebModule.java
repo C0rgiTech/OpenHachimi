@@ -1,14 +1,16 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.ListSetting;
-
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -16,8 +18,6 @@ import net.minecraft.world.phys.Vec3;
 
 public class FastwebModule
 extends Module {
-    private static final byte[] S_2304E538 = new byte[]{4, 35, 49, 54, 21, 39, 32};  // XOR0x42 "FastWeb"
-    private static final byte[] S_5F12ADFA = new byte[]{5, 48, 45, 55, 44, 38, 98, 15, 55, 46, 54, 43, 50, 46, 43, 39, 48};  // XOR0x42 "Ground Multiplier"
     private final ListSetting groundMultiplier = new ListSetting("Ground Multiplier", 660, 0, 1000){
 
         @Override
@@ -35,27 +35,9 @@ extends Module {
 
     public FastwebModule() {
         super("FastWeb", Category.MOVEMENT);
+        this.subscribeMovementInput(this::hMovementInput);
+        this.subscribeTick(this::hTick);
         this.values.add(this.groundMultiplier);
-    }
-
-    private BlockState findWebState(Minecraft mc) {
-        AABB box = mc.player.getBoundingBox().deflate(1.0E-7);
-        int minX = Mth.floor((double)box.minX);
-        int maxX = Mth.floor((double)box.maxX);
-        int minY = Mth.floor((double)box.minY);
-        int maxY = Mth.floor((double)box.maxY);
-        int minZ = Mth.floor((double)box.minZ);
-        int maxZ = Mth.floor((double)box.maxZ);
-        for (int x = minX; x <= maxX; ++x) {
-            for (int y = minY; y <= maxY; ++y) {
-                for (int z = minZ; z <= maxZ; ++z) {
-                    BlockState state = mc.level.getBlockState(new BlockPos(x, y, z));
-                    if (!state.is(Blocks.COBWEB)) continue;
-                    return state;
-                }
-            }
-        }
-        return null;
     }
 
     @Override
@@ -65,8 +47,7 @@ extends Module {
         this.lastGroundSneakTick = -100;
     }
 
-    @Override
-    public void onTick() {
+    private void hTick() {
         double motionZ;
         double motionX;
         int tick;
@@ -93,10 +74,10 @@ extends Module {
         boolean jump = false;
         boolean sneak = false;
         if (mc.player.input != null) {
-            forward = mc.player.input.forwardImpulse;
-            strafe = mc.player.input.leftImpulse;
-            jump = mc.player.input.jumping;
-            sneak = mc.player.input.shiftKeyDown;
+            forward = mc.player.input.getMoveVector().y;
+            strafe = mc.player.input.getMoveVector().x;
+            jump = mc.player.input.keyPresses.jump();
+            sneak = mc.player.input.keyPresses.shift();
         } else if (this.inputTick == tick && this.playerInWebTick == tick) {
             forward = this.inputForward;
             strafe = this.inputStrafe;
@@ -122,11 +103,10 @@ extends Module {
         }
         double motionY = onGround ? baseMovement.y : (jump && sneak ? 0.0 : (jump ? 0.06222 : (sneak ? -0.18777 : 0.0)));
         mc.player.setDeltaMovement(motionX, motionY, motionZ);
-        mc.player.fallDistance = 0.0f;
+        mc.player.fallDistance = 0.0;
     }
 
-    @Override
-    public void onMovementInput(Input input) {
+    private void hMovementInput(ClientInput input) {
         int tick;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || this.findWebState(mc) == null) {
@@ -134,20 +114,41 @@ extends Module {
         }
         this.playerInWebTick = tick = mc.player.tickCount;
         this.inputTick = tick;
-        this.inputForward = input.forwardImpulse;
-        this.inputStrafe = input.leftImpulse;
-        this.inputJump = input.jumping;
-        this.inputSneak = input.shiftKeyDown;
+        this.inputForward = input.getMoveVector().y;
+        this.inputStrafe = input.getMoveVector().x;
+        this.inputJump = input.keyPresses.jump();
+        this.inputSneak = input.keyPresses.shift();
         if (!mc.player.onGround()) {
             return;
         }
-        if (input.shiftKeyDown) {
+        if (input.keyPresses.shift()) {
             this.lastGroundSneakTick = tick;
         }
-        if (input.shiftKeyDown || tick - this.lastGroundSneakTick <= 1) {
-            input.jumping = false;
+        if (input.keyPresses.shift() || tick - this.lastGroundSneakTick <= 1) {
+            Input keys = input.keyPresses;
+            input.keyPresses = new Input(keys.forward(), keys.backward(), keys.left(), keys.right(), false, keys.shift(), keys.sprint());
             this.inputJump = false;
         }
+    }
+
+    private BlockState findWebState(Minecraft mc) {
+        AABB box = mc.player.getBoundingBox().deflate(1.0E-7);
+        int minX = Mth.floor((double)box.minX);
+        int maxX = Mth.floor((double)box.maxX);
+        int minY = Mth.floor((double)box.minY);
+        int maxY = Mth.floor((double)box.maxY);
+        int minZ = Mth.floor((double)box.minZ);
+        int maxZ = Mth.floor((double)box.maxZ);
+        for (int x = minX; x <= maxX; ++x) {
+            for (int y = minY; y <= maxY; ++y) {
+                for (int z = minZ; z <= maxZ; ++z) {
+                    BlockState state = mc.level.getBlockState(new BlockPos(x, y, z));
+                    if (!state.is(Blocks.COBWEB)) continue;
+                    return state;
+                }
+            }
+        }
+        return null;
     }
 }
 

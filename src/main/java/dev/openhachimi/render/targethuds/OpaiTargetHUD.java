@@ -1,25 +1,28 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.render.targethuds;
 
 import dev.openhachimi.hud.DraggedHUDManager;
 import dev.openhachimi.hud.RenderableHud;
-import dev.openhachimi.modules.*;
-
-import com.mojang.blaze3d.systems.RenderSystem;
-import java.util.Locale;
-
+import dev.openhachimi.modules.AimassistModule;
+import dev.openhachimi.modules.KillauraModule;
+import dev.openhachimi.modules.ModuleManager;
+import dev.openhachimi.modules.NicknameModule;
+import dev.openhachimi.modules.TargethudModule;
+import dev.openhachimi.utils.render.RenderContext;
 import dev.openhachimi.utils.render.RenderUtil;
+import dev.openhachimi.utils.render.WorldRenderUtil;
 import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.utils.render.font.FontManager;
 import dev.openhachimi.utils.render.shader.RoundRectRender;
-import dev.openhachimi.utils.render.shader.Shader;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -28,9 +31,6 @@ import org.lwjgl.glfw.GLFW;
 
 public class OpaiTargetHUD
 implements RenderableHud {
-    private static final byte[] S_168BC2 = new byte[]{114, 114, 108, 114};  // XOR0x42 "00.0"
-    private static final byte[] S_0 = new byte[0];
-    private static final byte[] S_B26E = new byte[]{108, 108, 108};  // XOR0x42 "..."
     private static final float WIDTH = 122.0f;
     private static final float HEIGHT = 40.0f;
     private static final float RADIUS = 6.0f;
@@ -51,6 +51,53 @@ implements RenderableHud {
     private boolean visible;
     private float fade;
     private static final DraggedHUDManager.Draggable OWNER = new DraggedHUDManager.Draggable(){};
+
+    private void drawArmor(GuiGraphics graphics, float x, float y) {
+        if (this.target == null) {
+            return;
+        }
+        for (int slot = 0; slot < ARMOR_SLOTS.length; ++slot) {
+            ItemStack stack = this.target.getItemBySlot(ARMOR_SLOTS[slot]);
+            if (stack.isEmpty()) continue;
+            float itemX = x + 31.5f + (float)slot * 15.5f;
+            float itemY = y + 14.5f;
+            graphics.renderItem(stack, (int)itemX, (int)itemY);
+        }
+    }
+
+    private static float[] handleDrag(Minecraft mc, float x, float y, float width, float height) {
+        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
+        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
+        boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().handle(), (int)0) == 1;
+        DraggedHUDManager.updateMouse(mouseX, mouseY, mouseDown);
+        DraggedHUDManager.offer(OWNER, x, y, width, height);
+        if (!DraggedHUDManager.isActive(OWNER)) {
+            return new float[]{x, y};
+        }
+        return new float[]{(float)mouseX - DraggedHUDManager.grabOffsetX(), (float)mouseY - DraggedHUDManager.grabOffsetY()};
+    }
+
+    private void drawText(GuiGraphics graphics, Font font, String text, float x, float y, int color, float fontScale) {
+        if (text == null || text.isEmpty() || (color >>> 24 & 0xFF) < 4) {
+            return;
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(fontScale, fontScale);
+        font.drawString(graphics, text, 0.0, 0.0, color, false);
+        graphics.pose().popMatrix();
+    }
+
+    private void drawFace(GuiGraphics graphics, float x, float y, float fade) {
+        LivingEntity livingEntity = this.target;
+        if (!(livingEntity instanceof AbstractClientPlayer)) {
+            return;
+        }
+        AbstractClientPlayer player = (AbstractClientPlayer)livingEntity;
+        Identifier skin = player.getSkin().body().texturePath();
+        OpaiTargetHUD.drawRoundedTexture(graphics, skin, x, y, 26.0f, 4.5f, 0.125f, 0.125f, 0.125f, fade);
+        OpaiTargetHUD.drawRoundedTexture(graphics, skin, x, y, 26.0f, 4.5f, 0.625f, 0.125f, 0.125f, fade);
+    }
 
     @Override
     public void render(GuiGraphics graphics, float partialTick, TargethudModule config) {
@@ -105,9 +152,6 @@ implements RenderableHud {
         float labelWidth = Math.max((float)font.getStringWidth(Health.format(sample.maximum())) * fontScale, (float)font.getStringWidth("00.0") * fontScale);
         float panelWidth = Math.min(Math.max(122.0f, 35.0f + nameWidth + labelWidth + 4.0f), (float)mc.getWindow().getGuiScaledWidth() - 4.0f);
         x = Math.max(2.0f, Math.min(x, (float)mc.getWindow().getGuiScaledWidth() - panelWidth - 2.0f));
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
         this.drawShadow(graphics, x, y, panelWidth, this.fade);
         RenderUtil.drawRoundedRect(graphics, x, y, panelWidth, 40.0f, 6.0f, OpaiTargetHUD.alpha(-938471408, this.fade));
         RenderUtil.drawRoundedRect(graphics, x, y, panelWidth, 40.0f, 6.0f, OpaiTargetHUD.alpha(0x1AFFFFFF, this.fade * 0.35f));
@@ -127,26 +171,45 @@ implements RenderableHud {
         if ((fillWidth = barWidth * sample.fraction()) > 0.0f) {
             RenderUtil.drawRoundedRect(graphics, x + 3.0f, y + 31.25f, fillWidth, 4.5f, 2.25f, OpaiTargetHUD.alpha(-4471809, this.fade));
         }
-        graphics.flush();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+    }
+
+    private static String fit(Font font, String text, float width, float fontScale) {
+        int step;
+        if (text == null) {
+            return "";
+        }
+        if ((float)font.getStringWidth(text) * fontScale <= width) {
+            return text;
+        }
+        String suffix = "...";
+        float suffixWidth = (float)font.getStringWidth(suffix) * fontScale;
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < text.length(); i += step) {
+            String candidate;
+            step = 1;
+            if (text.charAt(i) == '\u00a7' && i + 1 < text.length()) {
+                step = 2;
+            }
+            if ((float)font.getStringWidth(candidate = builder.toString() + text.substring(i, i + step)) * fontScale + suffixWidth > width) break;
+            builder.append(text, i, i + step);
+        }
+        while (builder.length() > 0 && builder.charAt(builder.length() - 1) == '\u00a7') {
+            builder.setLength(builder.length() - 1);
+        }
+        return builder.length() == 0 ? "" : builder + suffix;
+    }
+
+    private static int alpha(int color, float fade) {
+        int a = Math.round((float)(color >>> 24 & 0xFF) * Math.max(0.0f, Math.min(1.0f, fade)));
+        return a << 24 | color & 0xFFFFFF;
     }
 
     private void drawShadow(GuiGraphics graphics, float x, float y, float width, float fade) {
-        graphics.flush();
-        Shader.glow(graphics.pose().last().pose(), x, y - 1.0f, width, 40.0f, 6.0f, 2.4f, Math.round(78.0f * fade) << 24);
+        WorldRenderUtil.glow(RenderContext.matrix(), x, y - 1.0f, width, 40.0f, 6.0f, 2.4f, Math.round(78.0f * fade) << 24);
     }
 
-    private static float[] handleDrag(Minecraft mc, float x, float y, float width, float height) {
-        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
-        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
-        boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().getWindow(), (int)0) == 1;
-        DraggedHUDManager.updateMouse(mouseX, mouseY, mouseDown);
-        DraggedHUDManager.offer(OWNER, x, y, width, height);
-        if (!DraggedHUDManager.isActive(OWNER)) {
-            return new float[]{x, y};
-        }
-        return new float[]{(float)mouseX - DraggedHUDManager.grabOffsetX(), (float)mouseY - DraggedHUDManager.grabOffsetY()};
+    private static void drawRoundedTexture(GuiGraphics graphics, Identifier tex, float x, float y, float size, float radius, float u0, float v0, float uvSize, float alpha) {
+        RoundRectRender.roundedTexture(RenderContext.matrix(), tex, x, y, size, radius, u0, v0, uvSize, 1.0f, 1.0f, 1.0f, alpha);
     }
 
     private static LivingEntity resolveTarget(Minecraft mc) {
@@ -174,80 +237,7 @@ implements RenderableHud {
         return target;
     }
 
-    private void drawFace(GuiGraphics graphics, float x, float y, float fade) {
-        LivingEntity livingEntity = this.target;
-        if (!(livingEntity instanceof AbstractClientPlayer)) {
-            return;
-        }
-        AbstractClientPlayer player = (AbstractClientPlayer)livingEntity;
-        ResourceLocation skin = player.getSkinTextureLocation();
-        OpaiTargetHUD.drawRoundedTexture(graphics, skin, x, y, 26.0f, 4.5f, 0.125f, 0.125f, 0.125f, fade);
-        OpaiTargetHUD.drawRoundedTexture(graphics, skin, x, y, 26.0f, 4.5f, 0.625f, 0.125f, 0.125f, fade);
-    }
-
-    private void drawArmor(GuiGraphics graphics, float x, float y) {
-        if (this.target == null) {
-            return;
-        }
-        for (int slot = 0; slot < ARMOR_SLOTS.length; ++slot) {
-            ItemStack stack = this.target.getItemBySlot(ARMOR_SLOTS[slot]);
-            if (stack.isEmpty()) continue;
-            float itemX = x + 31.5f + (float)slot * 15.5f;
-            float itemY = y + 14.5f;
-            graphics.renderItem(stack, (int)itemX, (int)itemY);
-        }
-    }
-
-    private static int alpha(int color, float fade) {
-        int a = Math.round((float)(color >>> 24 & 0xFF) * Math.max(0.0f, Math.min(1.0f, fade)));
-        return a << 24 | color & 0xFFFFFF;
-    }
-
-    private static String fit(Font font, String text, float width, float fontScale) {
-        int step;
-        if (text == null) {
-            return "";
-        }
-        if ((float)font.getStringWidth(text) * fontScale <= width) {
-            return text;
-        }
-        String suffix = "...";
-        float suffixWidth = (float)font.getStringWidth(suffix) * fontScale;
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < text.length(); i += step) {
-            String candidate;
-            step = 1;
-            if (text.charAt(i) == '§' && i + 1 < text.length()) {
-                step = 2;
-            }
-            if ((float)font.getStringWidth(candidate = builder.toString() + text.substring(i, i + step)) * fontScale + suffixWidth > width) break;
-            builder.append(text, i, i + step);
-        }
-        while (builder.length() > 0 && builder.charAt(builder.length() - 1) == '§') {
-            builder.setLength(builder.length() - 1);
-        }
-        return builder.length() == 0 ? "" : builder + suffix;
-    }
-
-    private static void drawRoundedTexture(GuiGraphics graphics, ResourceLocation tex, float x, float y, float size, float radius, float u0, float v0, float uvSize, float alpha) {
-        graphics.flush();
-        RoundRectRender.roundedTexture(graphics.pose().last().pose(), tex, x, y, size, radius, u0, v0, uvSize, 1.0f, 1.0f, 1.0f, alpha);
-    }
-
-    private void drawText(GuiGraphics graphics, Font font, String text, float x, float y, int color, float fontScale) {
-        if (text == null || text.isEmpty() || (color >>> 24 & 0xFF) < 4) {
-            return;
-        }
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0.0f);
-        graphics.pose().scale(fontScale, fontScale, 1.0f);
-        font.drawString(graphics, text, 0.0, 0.0, color, false);
-        graphics.flush();
-        graphics.pose().popPose();
-    }
-
     public static final class Health {
-        private static final byte[] S_1184BE = new byte[]{103, 108, 115, 36};  // XOR0x42 "%.1f"
         private float goal;
         private float maximum = 20.0f;
         private float fillFrom;
@@ -255,6 +245,15 @@ implements RenderableHud {
         private long changedAt;
         private boolean damage;
         private boolean initialized;
+
+        public void reset(float health, float maximum, long now) {
+            this.maximum = Health.maximum(maximum);
+            this.fillFrom = this.goal = Health.health(health, this.maximum);
+            this.trailFrom = this.goal;
+            this.changedAt = now;
+            this.damage = false;
+            this.initialized = true;
+        }
 
         public Sample update(float health, float maximum, long now) {
             float max = Health.maximum(maximum);
@@ -279,18 +278,11 @@ implements RenderableHud {
             return rounded == (float)Math.round(rounded) ? Integer.toString(Math.round(rounded)) : String.format(Locale.ROOT, "%.1f", Float.valueOf(rounded));
         }
 
-        public void reset(float health, float maximum, long now) {
-            this.maximum = Health.maximum(maximum);
-            this.fillFrom = this.goal = Health.health(health, this.maximum);
-            this.trailFrom = this.goal;
-            this.changedAt = now;
-            this.damage = false;
-            this.initialized = true;
-        }
-
-        private static float response(float from, float to, double elapsed, double decay) {
-            float value = (float)((double)to + ((double)from - (double)to) * Math.exp(-elapsed / decay));
-            return Math.abs(value - to) < 0.025f ? to : value;
+        private static float health(float value, float maximum) {
+            if (!Float.isFinite(value)) {
+                return 0.0f;
+            }
+            return Math.max(0.0f, Math.min(maximum, value));
         }
 
         private static float maximum(float value) {
@@ -304,11 +296,9 @@ implements RenderableHud {
             return new Sample(Health.health(fill, this.maximum), Health.health(trail, this.maximum), this.maximum);
         }
 
-        private static float health(float value, float maximum) {
-            if (!Float.isFinite(value)) {
-                return 0.0f;
-            }
-            return Math.max(0.0f, Math.min(maximum, value));
+        private static float response(float from, float to, double elapsed, double decay) {
+            float value = (float)((double)to + ((double)from - (double)to) * Math.exp(-elapsed / decay));
+            return Math.abs(value - to) < 0.025f ? to : value;
         }
 
         public record Sample(float health, float trail, float maximum) {

@@ -1,6 +1,15 @@
 {
   "pack": {
-    "description": "resources",
-    "pack_format": 15
+    "description": {
+      "translate": "pack.neoforge.description"
+    },
+    "max_format": [
+      94,
+      1
+    ],
+    "min_format": [
+      94,
+      1
+    ]
   }
 }

@@ -1,19 +1,14 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.settings;
 
+import dev.openhachimi.settings.Setting;
 
 public class ListSetting
 extends Setting<Integer> {
     public int min;
     public int max;
-
-    public void setByMouse(int mouseX, int x, int width) {
-        float percent = (float)(mouseX - x) / (float)width;
-        percent = Math.max(0.0f, Math.min(1.0f, percent));
-        this.value = (int)((float)this.min + (float)(this.max - this.min) * percent);
-    }
 
     public ListSetting(String name, int val, int min, int max) {
         super(name, val);
@@ -39,15 +34,21 @@ extends Setting<Integer> {
         this.value = this.min + Math.round((float)(this.max - this.min) * p);
     }
 
-    @Override
-    public void click(int mouseX, int mouseY, int x, int width) {
+    public void setByMouse(int mouseX, int x, int width) {
         float percent = (float)(mouseX - x) / (float)width;
-        this.setPercent(percent);
+        percent = Math.max(0.0f, Math.min(1.0f, percent));
+        this.value = (int)((float)this.min + (float)(this.max - this.min) * percent);
     }
 
     @Override
     public String getDisplay() {
         return String.valueOf(this.value);
+    }
+
+    @Override
+    public void click(int mouseX, int mouseY, int x, int width) {
+        float percent = (float)(mouseX - x) / (float)width;
+        this.setPercent(percent);
     }
 }
 

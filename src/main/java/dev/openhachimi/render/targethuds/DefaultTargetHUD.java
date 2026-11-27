@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.render.targethuds;
 
@@ -7,11 +7,10 @@ import dev.openhachimi.hud.DraggedHUDManager;
 import dev.openhachimi.hud.RenderableHud;
 import dev.openhachimi.modules.AimassistModule;
 import dev.openhachimi.modules.KillauraModule;
+import dev.openhachimi.modules.ModuleManager;
 import dev.openhachimi.modules.NicknameModule;
 import dev.openhachimi.modules.TargethudModule;
-
-import com.mojang.blaze3d.systems.RenderSystem;
-import dev.openhachimi.modules.ModuleManager;
+import dev.openhachimi.utils.render.RenderContext;
 import dev.openhachimi.utils.render.RenderUtil;
 import dev.openhachimi.utils.render.font.FontManager;
 import dev.openhachimi.utils.render.shader.RoundRectRender;
@@ -19,32 +18,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.lwjgl.glfw.GLFW;
 
 public class DefaultTargetHUD
 implements RenderableHud {
-    private static final byte[] S_7583DA68 = new byte[]{3, 54, 54, 35, 33, 41};  // XOR0x42 "Attack"
-    private static final byte[] S_10125 = new byte[]{3, 43, 47};  // XOR0x42 "Aim"
-    private static final byte[] S_7941AA60 = new byte[]{10, 39, 35, 46, 54, 42, 120, 98, 103, 108, 115, 36};  // XOR0x42 "Health: %.1f"
     private static final DraggedHUDManager.Draggable OWNER = new DraggedHUDManager.Draggable(){};
     private float c2Animation;
     private AbstractClientPlayer c2LastTarget;
     private long c2LastMillis;
     private float c2AnimatedHealth = -1.0f;
     private long c2LastAttackTime;
-
-    private static int argb(int a, int r, int g, int b) {
-        if (a < 0) {
-            a = 0;
-        }
-        if (a > 255) {
-            a = 255;
-        }
-        return a << 24 | r << 16 | g << 8 | b;
-    }
 
     @Override
     public void render(GuiGraphics g, float partialTick, TargethudModule config) {
@@ -53,7 +40,7 @@ implements RenderableHud {
         if (mc.getWindow() == null) {
             return;
         }
-        AbstractClientPlayer target = null; // was LocalPlayer: assignments below are all AbstractClientPlayer
+        AbstractClientPlayer target = null;
         if (mc.screen instanceof ChatScreen) {
             target = mc.player;
         } else {
@@ -126,15 +113,15 @@ implements RenderableHud {
         if (this.c2AnimatedHealth == -1.0f) {
             f = realHealth;
         } else {
-            float f2 = 0.0f; // initialised: assignment path not guaranteed
+            float f2;
             float diff = realHealth - this.c2AnimatedHealth;
             f = Math.abs(f2) < 0.05f ? realHealth : (this.c2AnimatedHealth = this.c2AnimatedHealth + diff * (1.0f - (float)Math.pow(0.5, (double)deltaMillis / 30.0)));
         }
         this.c2AnimatedHealth = f;
         String name = NicknameModule.nameFor((Entity)drawTarget, drawTarget.getScoreboardName());
         String healthStr = String.format("Health: %.1f", Float.valueOf(this.c2AnimatedHealth));
-        float nameW = FontManager.smallFont != null ? (float) FontManager.smallFont.getStringWidth(name) : 50.0f;
-        float healthStrW = FontManager.smallFont != null ? (float) FontManager.smallFont.getStringWidth(healthStr) : 50.0f;
+        float nameW = FontManager.smallFont != null ? (float)FontManager.smallFont.getStringWidth(name) : 50.0f;
+        float healthStrW = FontManager.smallFont != null ? (float)FontManager.smallFont.getStringWidth(healthStr) : 50.0f;
         float maxTextW = Math.max(nameW, healthStrW);
         float neededWidth = 51.0f + maxTextW + 10.0f;
         float width = Math.max(160.0f, neededWidth);
@@ -145,7 +132,7 @@ implements RenderableHud {
         if (target != null && mc.screen instanceof ChatScreen) {
             double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
             double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
-            boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().getWindow(), (int)0) == 1;
+            boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().handle(), (int)0) == 1;
             DraggedHUDManager.updateMouse(mouseX, mouseY, mouseDown);
             DraggedHUDManager.offer(OWNER, x, y, width, height);
             if (DraggedHUDManager.isActive(OWNER)) {
@@ -159,10 +146,10 @@ implements RenderableHud {
         float centerY = y + height / 2.0f;
         float minScale = 0.3f;
         float scale = minScale + DefaultTargetHUD.easeOutBackC2(this.c2Animation) * (1.0f - minScale);
-        g.pose().pushPose();
-        g.pose().translate(centerX, centerY, 0.0f);
-        g.pose().scale(scale, scale, 1.0f);
-        g.pose().translate(-centerX, -centerY, 0.0f);
+        g.pose().pushMatrix();
+        g.pose().translate(centerX, centerY);
+        g.pose().scale(scale, scale);
+        g.pose().translate(-centerX, -centerY);
         RenderUtil.drawRoundedRect(g, x, y, width, height, radius, DefaultTargetHUD.argb(100, 0, 0, 0));
         float headSize = 40.0f;
         float headX = x + 5.0f;
@@ -176,28 +163,25 @@ implements RenderableHud {
         }
         float headScale = 1.0f - hurtIntensity * 0.1f;
         float gbTint = 1.0f - hurtTimer / 10.0f * 0.7f;
-        g.pose().pushPose();
+        g.pose().pushMatrix();
         float hCX = headX + headSize / 2.0f;
         float hCY = headY + headSize / 2.0f;
-        g.pose().translate(hCX, hCY, 0.0f);
-        g.pose().scale(headScale, headScale, 1.0f);
-        g.pose().translate(-hCX, -hCY, 0.0f);
-        ResourceLocation skin = drawTarget.getSkinTextureLocation();
+        g.pose().translate(hCX, hCY);
+        g.pose().scale(headScale, headScale);
+        g.pose().translate(-hCX, -hCY);
+        Identifier skin = drawTarget.getSkin().body().texturePath();
         DefaultTargetHUD.drawRoundedTexture(g, skin, headX, headY, headSize, headRadius, 0.125f, 0.125f, 0.125f, 1.0f, gbTint, gbTint, 1.0f);
-        g.pose().popPose();
+        g.pose().popMatrix();
         float textX = headX + headSize + 6.0f;
         int textColor = DefaultTargetHUD.argb(255, 255, 255, 255);
-        g.pose().pushPose();
-        g.pose().translate(textX, y + 4.0f, 0.0f);
-        g.pose().scale(1.1f, 1.1f, 1.0f);
+        g.pose().pushMatrix();
+        g.pose().translate(textX, y + 4.0f);
+        g.pose().scale(1.1f, 1.1f);
         if (FontManager.smallFont != null) {
-            RenderSystem.disableDepthTest();
             FontManager.smallFont.drawString(g, name, 0.0, 0.0, textColor, false);
             FontManager.smallFont.drawString(g, healthStr, 0.0, 13.0, textColor, false);
-            g.flush();
-            RenderSystem.enableDepthTest();
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
         float barX = textX;
         float barY = y + 37.0f;
         float barW = width - (textX - x) - 6.0f;
@@ -212,12 +196,17 @@ implements RenderableHud {
             float curRadius = Math.min(barH / 2.0f, curBarW / 2.0f);
             RenderUtil.drawRoundedRect(g, barX, barY, curBarW, barH, curRadius, healthColor);
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
-    private static void drawRoundedTexture(GuiGraphics g, ResourceLocation tex, float x, float y, float size, float radius, float u0, float v0, float uvSize, float tintR, float tintG, float tintB, float alpha) {
-        g.flush();
-        RoundRectRender.roundedTexture(g.pose().last().pose(), tex, x, y, size, radius, u0, v0, uvSize, tintR, tintG, tintB, alpha);
+    private static int argb(int a, int r, int g, int b) {
+        if (a < 0) {
+            a = 0;
+        }
+        if (a > 255) {
+            a = 255;
+        }
+        return a << 24 | r << 16 | g << 8 | b;
     }
 
     private static float easeOutBackC2(float x) {
@@ -225,6 +214,10 @@ implements RenderableHud {
         float c3 = c1 + 1.0f;
         float f = x - 1.0f;
         return 1.0f + c3 * (f * f * f) + c1 * (f * f);
+    }
+
+    private static void drawRoundedTexture(GuiGraphics g, Identifier tex, float x, float y, float size, float radius, float u0, float v0, float uvSize, float tintR, float tintG, float tintB, float alpha) {
+        RoundRectRender.roundedTexture(RenderContext.matrix(), tex, x, y, size, radius, u0, v0, uvSize, tintR, tintG, tintB, alpha);
     }
 }
 

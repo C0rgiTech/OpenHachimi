@@ -1,32 +1,23 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ModeSetting;
 import dev.openhachimi.settings.NumberSetting;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BowItem;
-import net.minecraftforge.client.event.ComputeFovModifierEvent;
+import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 
 public class NofovModule
 extends Module {
-    private static final byte[] S_47EB32C = new byte[]{12, 45, 4, 45, 52};  // XOR0x42 "NoFov"
-    private static final byte[] S_24ADC3 = new byte[]{15, 45, 38, 39};  // XOR0x42 "Mode"
-    private static final byte[] S_1401EE3A = new byte[]{17, 50, 48, 43, 44, 54};  // XOR0x42 "Sprint"
-    private static final byte[] S_2905E9 = new byte[]{21, 35, 46, 41};  // XOR0x42 "Walk"
-    private static final byte[] S_78FB7791 = new byte[]{1, 55, 49, 54, 45, 47};  // XOR0x42 "Custom"
-    private static final byte[] S_4605B9B = new byte[]{14, 43, 47, 43, 54};  // XOR0x42 "Limit"
-    private static final byte[] S_2EE8D3CA = new byte[]{17, 50, 39, 39, 38, 98, 7, 36, 36, 39, 33, 54};  // XOR0x42 "Speed Effect"
-    private static final byte[] S_7D9DBEAF = new byte[]{4, 46, 59, 43, 44, 37};  // XOR0x42 "Flying"
-    private static final byte[] S_4D5861A = new byte[]{0, 45, 53, 98, 6, 48, 35, 53};  // XOR0x42 "Bow Draw"
-    private static final byte[] S_11E413D5 = new byte[]{16, 43, 38, 43, 44, 37};  // XOR0x42 "Riding"
     private static final float WALK_RATIO = 1.0f;
     private static final float SPRINT_RATIO = 1.3f;
     private static NofovModule instance;
@@ -92,7 +83,7 @@ extends Module {
             ridePart = Mth.clamp((float)((ratio + 1.0f) * 0.5f), (float)0.85f, (float)1.15f);
         }
         float rest = raw / Math.max(1.0E-4f, speedPart) / Math.max(1.0E-4f, flyPart) / Math.max(1.0E-4f, bowPart) / Math.max(1.0E-4f, ridePart);
-        float cap; // declaration lost by CFR
+        float cap;
         if (!((Boolean)module.speedEffect.get()).booleanValue() && module.hasSpeedEffect(player)) {
             cap = module.ratioLimit();
             float cappedPart = (cap + 1.0f) * 0.5f;
@@ -129,12 +120,8 @@ extends Module {
         return module != null && module.enabled;
     }
 
-    private boolean hasSpeedEffect(Player player) {
-        return player.hasEffect(MobEffects.MOVEMENT_SPEED);
-    }
-
-    private boolean isRiding(Player player) {
-        return player.getVehicle() != null;
+    private boolean anyScene() {
+        return (Boolean)this.sprintFov.get() != false || (Boolean)this.flyFov.get() != false || (Boolean)this.bowFov.get() != false || (Boolean)this.ridingFov.get() != false || (Boolean)this.speedEffect.get() != false;
     }
 
     private float ratioLimit() {
@@ -149,8 +136,12 @@ extends Module {
         return 1.3f;
     }
 
-    private boolean anyScene() {
-        return (Boolean)this.sprintFov.get() != false || (Boolean)this.flyFov.get() != false || (Boolean)this.bowFov.get() != false || (Boolean)this.ridingFov.get() != false || (Boolean)this.speedEffect.get() != false;
+    private boolean isRiding(Player player) {
+        return player.getVehicle() != null;
+    }
+
+    private boolean hasSpeedEffect(Player player) {
+        return player.hasEffect(MobEffects.SPEED);
     }
 }
 

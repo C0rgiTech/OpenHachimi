@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.player;
 
@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-public class PlayerData {
+public class PlayerMotionSimulator {
     private static final Minecraft mc = Minecraft.getInstance();
     public double x;
     public double y;
@@ -18,11 +18,7 @@ public class PlayerData {
     public double motionZ;
     public float yaw;
 
-    public Vec3 getPosition() {
-        return new Vec3(this.x, this.y, this.z);
-    }
-
-    public PlayerData(Player player) {
+    public PlayerMotionSimulator(Player player) {
         this.x = player.getX();
         this.y = player.getY();
         this.z = player.getZ();
@@ -32,7 +28,7 @@ public class PlayerData {
         this.yaw = player.getYRot();
     }
 
-    public PlayerData(double x, double y, double z, double motionX, double motionY, double motionZ, float yaw) {
+    public PlayerMotionSimulator(double x, double y, double z, double motionX, double motionY, double motionZ, float yaw) {
         this.x = x;
         this.y = y;
         this.z = z;
@@ -52,10 +48,28 @@ public class PlayerData {
         this.z += this.motionZ;
     }
 
+    public Vec3 getPosition() {
+        return new Vec3(this.x, this.y, this.z);
+    }
+
     public void calculate(int ticks) {
         for (int i = 0; i < ticks; ++i) {
             this.update();
         }
+    }
+
+    public boolean isCollidedVertically() {
+        if (PlayerMotionSimulator.mc.level == null) {
+            return false;
+        }
+        return PlayerMotionSimulator.mc.level.getBlockState(BlockPos.containing((double)this.x, (double)(this.y - 0.1), (double)this.z)).blocksMotion();
+    }
+
+    public boolean isCollidedHorizontally() {
+        if (PlayerMotionSimulator.mc.level == null) {
+            return false;
+        }
+        return PlayerMotionSimulator.mc.level.getBlockState(BlockPos.containing((double)this.x, (double)this.y, (double)this.z)).blocksMotion();
     }
 
     public double getDistanceTo(double x, double y, double z) {
@@ -63,20 +77,6 @@ public class PlayerData {
         double dy = this.y - y;
         double dz = this.z - z;
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
-
-    public boolean isCollidedHorizontally() {
-        if (PlayerData.mc.level == null) {
-            return false;
-        }
-        return PlayerData.mc.level.getBlockState(BlockPos.containing((double)this.x, (double)this.y, (double)this.z)).blocksMotion();
-    }
-
-    public boolean isCollidedVertically() {
-        if (PlayerData.mc.level == null) {
-            return false;
-        }
-        return PlayerData.mc.level.getBlockState(BlockPos.containing((double)this.x, (double)(this.y - 0.1), (double)this.z)).blocksMotion();
     }
 }
 

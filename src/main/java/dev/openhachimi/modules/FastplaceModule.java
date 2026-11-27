@@ -1,12 +1,13 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ListSetting;
-
-import com.mojang.blaze3d.platform.InputConstants;
 import java.lang.reflect.Field;
 import java.util.function.Supplier;
 import net.minecraft.client.KeyMapping;
@@ -17,14 +18,6 @@ import net.minecraft.world.phys.HitResult;
 
 public class FastplaceModule
 extends Module {
-    private static final byte[] S_750109EB = new byte[]{4, 35, 49, 54, 18, 46, 35, 33, 39};  // XOR0x42 "FastPlace"
-    private static final byte[] S_10586 = new byte[]{1, 18, 17};  // XOR0x42 "CPS"
-    private static final byte[] S_6E8B63E = new byte[]{13, 36, 36, 42, 35, 44, 38};  // XOR0x42 "Offhand"
-    private static final byte[] S_74FC021 = new byte[]{13, 44, 46, 59, 0, 46, 45, 33, 41};  // XOR0x42 "OnlyBlock"
-    private static final byte[] S_69353CBE = new byte[]{36, 29, 123, 115, 114, 116, 122, 29};  // XOR0x42 "f_91068_"
-    private static final byte[] S_7D30E417 = new byte[]{48, 43, 37, 42, 54, 1, 46, 43, 33, 41, 6, 39, 46, 35, 59};  // XOR0x42 "rightClickDelay"
-    private static final byte[] S_692AB570 = new byte[]{36, 29, 123, 114, 122, 115, 122, 29};  // XOR0x42 "f_90818_"
-    private static final byte[] S_5024D067 = new byte[]{33, 46, 43, 33, 41, 1, 45, 55, 44, 54};  // XOR0x42 "clickCount"
     public ListSetting cps = new ListSetting("CPS", 20, 1, 40);
     private final BooleanSetting offhand = new BooleanSetting("Offhand", false);
     private final BooleanSetting onlyBlock = new BooleanSetting("OnlyBlock", true);
@@ -34,6 +27,7 @@ extends Module {
 
     public FastplaceModule() {
         super("FastPlace", Category.PLAYER);
+        this.subscribeTick(this::hTick);
         this.onlyBlock.setVisible(new Supplier<Boolean>(){
 
             @Override
@@ -75,24 +69,7 @@ extends Module {
         }
     }
 
-    private boolean isBlockStack(ItemStack stack) {
-        return stack != null && !stack.isEmpty() && stack.getItem() instanceof BlockItem;
-    }
-
-    private boolean shouldFastPlace(Minecraft mc) {
-        ItemStack main = mc.player.getMainHandItem();
-        ItemStack off = mc.player.getOffhandItem();
-        if (((Boolean)this.offhand.get()).booleanValue()) {
-            if (((Boolean)this.onlyBlock.get()).booleanValue()) {
-                return this.isBlockStack(main) || this.isBlockStack(off);
-            }
-            return !main.isEmpty() || !off.isEmpty();
-        }
-        return this.isBlockStack(main);
-    }
-
-    @Override
-    public void onTick() {
+    private void hTick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             return;
@@ -130,6 +107,22 @@ extends Module {
         } else {
             this.rightCounter = 0.0f;
         }
+    }
+
+    private boolean isBlockStack(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.getItem() instanceof BlockItem;
+    }
+
+    private boolean shouldFastPlace(Minecraft mc) {
+        ItemStack main = mc.player.getMainHandItem();
+        ItemStack off = mc.player.getOffhandItem();
+        if (((Boolean)this.offhand.get()).booleanValue()) {
+            if (((Boolean)this.onlyBlock.get()).booleanValue()) {
+                return this.isBlockStack(main) || this.isBlockStack(off);
+            }
+            return !main.isEmpty() || !off.isEmpty();
+        }
+        return this.isBlockStack(main);
     }
 }
 

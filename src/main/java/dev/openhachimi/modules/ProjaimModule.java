@@ -1,11 +1,14 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.AntibotModule;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.TeamsModule;
 import dev.openhachimi.settings.ListSetting;
 import dev.openhachimi.settings.NumberSetting;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -16,10 +19,6 @@ import net.minecraft.world.phys.Vec3;
 
 public class ProjaimModule
 extends Module {
-    private static final byte[] S_50C85C88 = new byte[]{18, 48, 45, 40, 3, 43, 47};  // XOR0x42 "ProjAim"
-    private static final byte[] S_4C61027 = new byte[]{17, 50, 39, 39, 38};  // XOR0x42 "Speed"
-    private static final byte[] S_110AD = new byte[]{4, 13, 20};  // XOR0x42 "FOV"
-    private static final byte[] S_4B1491D = new byte[]{16, 35, 44, 37, 39};  // XOR0x42 "Range"
     private static final double DRAG = 0.99;
     private static final double GRAVITY = 0.05;
     private static final double DRAG_INV = 99.99999999999991;
@@ -41,30 +40,17 @@ extends Module {
 
     public ProjaimModule() {
         super("ProjAim", Category.COMBAT);
+        this.subscribeRender3D(this::hRender3D);
+        this.subscribeTick(this::hTick);
+        this.subscribeWorldChange(this::hWorldChange);
         this.values.add(this.speed);
         this.values.add(this.fov);
         this.values.add(this.range);
     }
 
-    private LivingEntity findTarget(Minecraft mc) {
-        LivingEntity bestTarget = null;
-        double bestAngle = Double.MAX_VALUE;
-        double range = ((Float)this.range.get()).floatValue();
-        Iterable<Entity> entities = mc.level.entitiesForRendering();
-        if (entities == null) {
-            return null;
-        }
-        for (Entity entity : entities) {
-            float pitchDiff;
-            double angleDistance;
-            double[] rotation;
-            float yawDiff;
-            LivingEntity living;
-            if (!(entity instanceof LivingEntity) || !this.isValidTarget(mc, living = (LivingEntity)entity) || (double)mc.player.distanceTo(entity) > range || (yawDiff = Math.abs(Mth.wrapDegrees((float)((float)((rotation = ProjaimModule.angleTo(mc, (Entity)living))[0] - (double)mc.player.getYRot()))))) > (float)((Integer)this.fov.get()).intValue() || !((angleDistance = Math.sqrt((double)(yawDiff * yawDiff) + (double)((pitchDiff = Math.abs((float)rotation[1] - mc.player.getXRot())) * pitchDiff))) < bestAngle)) continue;
-            bestAngle = angleDistance;
-            bestTarget = living;
-        }
-        return bestTarget;
+    @Override
+    public void onDisable() {
+        this.target = null;
     }
 
     private static double[] angleTo(Minecraft mc, Entity entity) {
@@ -76,35 +62,120 @@ extends Module {
         return new double[]{yaw, pitch};
     }
 
-    private boolean isValidTarget(Minecraft mc, LivingEntity entity) {
-        if (entity == null || entity == mc.player) {
-            return false;
+    private void hTick() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null || mc.player == null || mc.level == null || !ProjaimModule.isChargingBow((Player)mc.player)) {
+                this.target = null;
+                return;
+            }
+            this.target = this.findTarget(mc);
         }
-        if (!(entity instanceof Player)) {
-            return false;
+        catch (Throwable throwable) {
+            this.target = null;
         }
-        if (!entity.isAlive() || entity.isRemoved()) {
-            return false;
-        }
-        if (AntibotModule.isBot((Entity)entity)) {
-            return false;
-        }
-        if (TeamsModule.isSameTeam((Entity)entity)) {
-            return false;
-        }
-        return mc.player.hasLineOfSight((Entity)entity);
     }
 
-    private static double ticksToReach(double horiz, double pitchDeg, double speed) {
-        double cos = Math.cos(Math.toRadians(pitchDeg));
-        if (cos <= 1.0E-4) {
+    private void hRender3D() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null || mc.player == null || mc.level == null || this.target == null) {
+                return;
+            }
+            if (!ProjaimModule.isChargingBow((Player)mc.player) || !this.target.isAlive() || this.target.isRemoved() || !this.isValidTarget(mc, this.target) || (double)mc.player.distanceTo((Entity)this.target) > (double)((Float)this.range.get()).floatValue()) {
+                this.target = null;
+                return;
+            }
+            int charge = mc.player.getUseItem().getUseDuration((LivingEntity)mc.player) - mc.player.getUseItemRemainingTicks();
+            float power = BowItem.getPowerForTime((int)charge);
+            if (power < 0.35f) {
+                return;
+            }
+            double[] rotation = this.solveLead(mc, this.target, 3.0 * (double)power);
+            if (rotation == null) {
+                return;
+            }
+            float remainingYaw = Mth.wrapDegrees((float)((float)(rotation[0] - (double)mc.player.getYRot())));
+            float remainingPitch = (float)rotation[1] - mc.player.getXRot();
+            if (Math.abs(remainingYaw) > (float)((Integer)this.fov.get()).intValue()) {
+                return;
+            }
+            float speedValue = (float)((Integer)this.speed.get()).intValue() / 10.0f;
+            float maxStep = speedValue * (100.0f / (float)Math.max(mc.getFps(), 1));
+            float moveYaw = ProjaimModule.clampAbs(remainingYaw, maxStep);
+            float movePitch = ProjaimModule.clampAbs(remainingPitch, maxStep);
+            double sensitivity = (Double)mc.options.sensitivity().get() * 0.6 + 0.2;
+            double sensitivityStep = sensitivity * sensitivity * sensitivity * 8.0 * 0.15;
+            if (sensitivityStep < 1.0E-4) {
+                sensitivityStep = 1.0E-4;
+            }
+            float fixedX = ProjaimModule.quantizeToward(moveYaw, remainingYaw, sensitivityStep);
+            float fixedY = ProjaimModule.quantizeToward(movePitch, remainingPitch, sensitivityStep);
+            if (fixedX == 0.0f && fixedY == 0.0f) {
+                return;
+            }
+            mc.player.turn((double)fixedX, (double)fixedY);
+        }
+        catch (Throwable throwable) {
+            this.target = null;
+        }
+    }
+
+    private static float clampAbs(float value, float maxAbs) {
+        if (maxAbs <= 0.0f) {
+            return 0.0f;
+        }
+        if (value > maxAbs) {
+            return maxAbs;
+        }
+        if (value < -maxAbs) {
+            return -maxAbs;
+        }
+        return value;
+    }
+
+    private static double solvePitch(double horiz, double height, double speed) {
+        double ratio = horiz / (99.99999999999991 * speed);
+        if (!(ratio > 0.0) || ratio >= 0.999) {
             return Double.NaN;
         }
-        double k = horiz / (99.99999999999991 * speed * cos);
-        if (!(k > 0.0) || k >= 1.0) {
+        double limit = Math.toDegrees(Math.acos(ratio)) - 0.35;
+        if (!(limit > 0.5)) {
             return Double.NaN;
         }
-        return Math.log(1.0 - k) / Math.log(0.99);
+        double prevTheta = limit;
+        double prevF = ProjaimModule.yAtDistance(horiz, limit, speed) - height;
+        double theta = limit - 1.0;
+        while (theta >= -limit) {
+            double f = ProjaimModule.yAtDistance(horiz, theta, speed) - height;
+            if (Double.isNaN(f)) {
+                prevTheta = theta;
+                prevF = Double.NaN;
+                theta -= 1.0;
+                continue;
+            }
+            if (prevF <= 0.0 && f > 0.0) {
+                double lo = prevTheta;
+                double hi = theta;
+                for (int i = 0; i < 50; ++i) {
+                    double mid = (lo + hi) * 0.5;
+                    double fm = ProjaimModule.yAtDistance(horiz, mid, speed) - height;
+                    if (Double.isNaN(fm)) {
+                        return Double.NaN;
+                    }
+                    if (fm > 0.0) {
+                        hi = mid;
+                        continue;
+                    }
+                    lo = mid;
+                }
+                return (lo + hi) * 0.5;
+            }
+            prevTheta = theta;
+            prevF = f;
+            theta -= 1.0;
+        }
+        return Double.NaN;
     }
 
     private double[] solveLead(Minecraft mc, LivingEntity target, double speed) {
@@ -158,48 +229,83 @@ extends Module {
         return new double[]{yaw, pitch};
     }
 
-    private static double solvePitch(double horiz, double height, double speed) {
-        double ratio = horiz / (99.99999999999991 * speed);
-        if (!(ratio > 0.0) || ratio >= 0.999) {
+    private boolean isValidTarget(Minecraft mc, LivingEntity entity) {
+        if (entity == null || entity == mc.player) {
+            return false;
+        }
+        if (!(entity instanceof Player)) {
+            return false;
+        }
+        if (!entity.isAlive() || entity.isRemoved()) {
+            return false;
+        }
+        if (AntibotModule.isBot((Entity)entity)) {
+            return false;
+        }
+        if (TeamsModule.isSameTeam((Entity)entity)) {
+            return false;
+        }
+        return mc.player.hasLineOfSight((Entity)entity);
+    }
+
+    private LivingEntity findTarget(Minecraft mc) {
+        LivingEntity bestTarget = null;
+        double bestAngle = Double.MAX_VALUE;
+        double range = ((Float)this.range.get()).floatValue();
+        Iterable<Entity> entities = mc.level.entitiesForRendering();
+        if (entities == null) {
+            return null;
+        }
+        for (Entity entity : entities) {
+            float pitchDiff;
+            double angleDistance;
+            double[] rotation;
+            float yawDiff;
+            LivingEntity living;
+            if (!(entity instanceof LivingEntity) || !this.isValidTarget(mc, living = (LivingEntity)entity) || (double)mc.player.distanceTo(entity) > range || (yawDiff = Math.abs(Mth.wrapDegrees((float)((float)((rotation = ProjaimModule.angleTo(mc, (Entity)living))[0] - (double)mc.player.getYRot()))))) > (float)((Integer)this.fov.get()).intValue() || !((angleDistance = Math.sqrt((double)(yawDiff * yawDiff) + (double)((pitchDiff = Math.abs((float)rotation[1] - mc.player.getXRot())) * pitchDiff))) < bestAngle)) continue;
+            bestAngle = angleDistance;
+            bestTarget = living;
+        }
+        return bestTarget;
+    }
+
+    private void hWorldChange() {
+        this.target = null;
+    }
+
+    private static double yAtDistance(double horiz, double pitchDeg, double speed) {
+        double rad = Math.toRadians(pitchDeg);
+        double cos = Math.cos(rad);
+        if (cos <= 1.0E-4) {
             return Double.NaN;
         }
-        double limit = Math.toDegrees(Math.acos(ratio)) - 0.35;
-        if (!(limit > 0.5)) {
+        double k = horiz / (99.99999999999991 * speed * cos);
+        if (!(k > 0.0) || k >= 1.0) {
             return Double.NaN;
         }
-        double prevTheta = limit;
-        double prevF = ProjaimModule.yAtDistance(horiz, limit, speed) - height;
-        double theta = limit - 1.0;
-        while (theta >= -limit) {
-            double f = ProjaimModule.yAtDistance(horiz, theta, speed) - height;
-            if (Double.isNaN(f)) {
-                prevTheta = theta;
-                prevF = Double.NaN;
-                theta -= 1.0;
-                continue;
-            }
-            if (prevF <= 0.0 && f > 0.0) {
-                double lo = prevTheta;
-                double hi = theta;
-                for (int i = 0; i < 50; ++i) {
-                    double mid = (lo + hi) * 0.5;
-                    double fm = ProjaimModule.yAtDistance(horiz, mid, speed) - height;
-                    if (Double.isNaN(fm)) {
-                        return Double.NaN;
-                    }
-                    if (fm > 0.0) {
-                        hi = mid;
-                        continue;
-                    }
-                    lo = mid;
-                }
-                return (lo + hi) * 0.5;
-            }
-            prevTheta = theta;
-            prevF = f;
-            theta -= 1.0;
+        double ticks = Math.log(1.0 - k) / Math.log(0.99);
+        return 99.99999999999991 * (4.999999999999996 - speed * Math.sin(rad)) * k - 4.999999999999996 * ticks;
+    }
+
+    private static double ticksToReach(double horiz, double pitchDeg, double speed) {
+        double cos = Math.cos(Math.toRadians(pitchDeg));
+        if (cos <= 1.0E-4) {
+            return Double.NaN;
         }
-        return Double.NaN;
+        double k = horiz / (99.99999999999991 * speed * cos);
+        if (!(k > 0.0) || k >= 1.0) {
+            return Double.NaN;
+        }
+        return Math.log(1.0 - k) / Math.log(0.99);
+    }
+
+    private static boolean isChargingBow(Player player) {
+        try {
+            return player.isUsingItem() && player.getUseItem() != null && player.getUseItem().getItem() instanceof BowItem;
+        }
+        catch (Throwable throwable) {
+            return false;
+        }
     }
 
     private static float quantizeToward(float step, float remaining, double sensitivityStep) {
@@ -225,113 +331,6 @@ extends Module {
             return (float)Math.copySign(floored, (double)remaining);
         }
         return (float)rounded;
-    }
-
-    private static float clampAbs(float value, float maxAbs) {
-        if (maxAbs <= 0.0f) {
-            return 0.0f;
-        }
-        if (value > maxAbs) {
-            return maxAbs;
-        }
-        if (value < -maxAbs) {
-            return -maxAbs;
-        }
-        return value;
-    }
-
-    private static boolean isChargingBow(Player player) {
-        try {
-            return player.isUsingItem() && player.getUseItem() != null && player.getUseItem().getItem() instanceof BowItem;
-        }
-        catch (Throwable throwable) {
-            return false;
-        }
-    }
-
-    private static double yAtDistance(double horiz, double pitchDeg, double speed) {
-        double rad = Math.toRadians(pitchDeg);
-        double cos = Math.cos(rad);
-        if (cos <= 1.0E-4) {
-            return Double.NaN;
-        }
-        double k = horiz / (99.99999999999991 * speed * cos);
-        if (!(k > 0.0) || k >= 1.0) {
-            return Double.NaN;
-        }
-        double ticks = Math.log(1.0 - k) / Math.log(0.99);
-        return 99.99999999999991 * (4.999999999999996 - speed * Math.sin(rad)) * k - 4.999999999999996 * ticks;
-    }
-
-    @Override
-    public void onDisable() {
-        this.target = null;
-    }
-
-    @Override
-    public void onTick() {
-        try {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.player == null || mc.level == null || !ProjaimModule.isChargingBow((Player)mc.player)) {
-                this.target = null;
-                return;
-            }
-            this.target = this.findTarget(mc);
-        }
-        catch (Throwable throwable) {
-            this.target = null;
-        }
-    }
-
-    @Override
-    public void onWorldChange() {
-        this.target = null;
-    }
-
-    @Override
-    public void onRender3D() {
-        try {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.player == null || mc.level == null || this.target == null) {
-                return;
-            }
-            if (!ProjaimModule.isChargingBow((Player)mc.player) || !this.target.isAlive() || this.target.isRemoved() || !this.isValidTarget(mc, this.target) || (double)mc.player.distanceTo((Entity)this.target) > (double)((Float)this.range.get()).floatValue()) {
-                this.target = null;
-                return;
-            }
-            int charge = mc.player.getUseItem().getUseDuration() - mc.player.getUseItemRemainingTicks();
-            float power = BowItem.getPowerForTime((int)charge);
-            if (power < 0.35f) {
-                return;
-            }
-            double[] rotation = this.solveLead(mc, this.target, 3.0 * (double)power);
-            if (rotation == null) {
-                return;
-            }
-            float remainingYaw = Mth.wrapDegrees((float)((float)(rotation[0] - (double)mc.player.getYRot())));
-            float remainingPitch = (float)rotation[1] - mc.player.getXRot();
-            if (Math.abs(remainingYaw) > (float)((Integer)this.fov.get()).intValue()) {
-                return;
-            }
-            float speedValue = (float)((Integer)this.speed.get()).intValue() / 10.0f;
-            float maxStep = speedValue * (100.0f / (float)Math.max(mc.getFps(), 1));
-            float moveYaw = ProjaimModule.clampAbs(remainingYaw, maxStep);
-            float movePitch = ProjaimModule.clampAbs(remainingPitch, maxStep);
-            double sensitivity = (Double)mc.options.sensitivity().get() * 0.6 + 0.2;
-            double sensitivityStep = sensitivity * sensitivity * sensitivity * 8.0 * 0.15;
-            if (sensitivityStep < 1.0E-4) {
-                sensitivityStep = 1.0E-4;
-            }
-            float fixedX = ProjaimModule.quantizeToward(moveYaw, remainingYaw, sensitivityStep);
-            float fixedY = ProjaimModule.quantizeToward(movePitch, remainingPitch, sensitivityStep);
-            if (fixedX == 0.0f && fixedY == 0.0f) {
-                return;
-            }
-            mc.player.turn((double)fixedX, (double)fixedY);
-        }
-        catch (Throwable throwable) {
-            this.target = null;
-        }
     }
 }
 

@@ -1,12 +1,13 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 
 public class DisablebossbarModule
 extends Module {
-    private static final byte[] S_263E217E = new byte[]{6, 43, 49, 35, 32, 46, 39, 0, 45, 49, 49, 0, 35, 48};  // XOR0x42 "DisableBossBar"
     public static DisablebossbarModule instance;
 
     public DisablebossbarModule() {

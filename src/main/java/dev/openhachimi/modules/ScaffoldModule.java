@@ -1,28 +1,32 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
-import dev.openhachimi.utils.rotation.RotationManager;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.EagleModule;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.ModuleManager;
+import dev.openhachimi.render.BlockCounterDisplay;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ModeSetting;
 import dev.openhachimi.settings.NumberSetting;
-import dev.openhachimi.utils.rotation.Rotation;
-import dev.openhachimi.utils.player.InventoryUtil;
-import dev.openhachimi.utils.player.PlayerData;
-import dev.openhachimi.render.BlockCounterDisplay;
-import dev.openhachimi.utils.player.MoveUtil;
-import dev.openhachimi.utils.player.RaytraceUtil2;
-import dev.openhachimi.utils.rotation.RotationUtil;
 import dev.openhachimi.utils.MathUtil;
-
+import dev.openhachimi.utils.item.ItemUtil;
+import dev.openhachimi.utils.player.MoveUtil;
+import dev.openhachimi.utils.player.PlayerMotionSimulator;
+import dev.openhachimi.utils.player.PlayerPhaseContext;
+import dev.openhachimi.utils.player.RaytraceUtil2;
+import dev.openhachimi.utils.rotation.Rotation;
+import dev.openhachimi.utils.rotation.RotationManager;
+import dev.openhachimi.utils.rotation.RotationUtil;
 import java.lang.reflect.Field;
 import java.util.function.Supplier;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.Packet;
@@ -33,6 +37,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -43,26 +48,11 @@ import net.minecraft.world.level.block.WaterlilyBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
 
 public class ScaffoldModule
 extends Module {
-    private static final byte[] S_4E5DF416 = new byte[]{17, 33, 35, 36, 36, 45, 46, 38};  // XOR0x42 "Scaffold"
-    private static final byte[] S_12F8D41 = new byte[]{3, 55, 54, 45, 98, 113, 48, 38, 98, 18, 39, 48, 49, 45, 44};  // XOR0x42 "Auto 3rd Person"
-    private static final byte[] S_4CF42C8 = new byte[]{22, 39, 46, 46, 59};  // XOR0x42 "Telly"
-    private static final byte[] S_2763EA = new byte[]{17, 44, 35, 50};  // XOR0x42 "Snap"
-    private static final byte[] S_6D049B16 = new byte[]{17, 35, 36, 39, 21, 35, 46, 41};  // XOR0x42 "SafeWalk"
-    private static final byte[] S_2D4AE925 = new byte[]{16, 45, 54, 35, 54, 43, 45, 44, 98, 17, 50, 39, 39, 38};  // XOR0x42 "Rotation Speed"
-    private static final byte[] S_7EBE9190 = new byte[]{16, 45, 54, 35, 54, 43, 45, 44, 98, 0, 35, 33, 41, 98, 17, 50, 39, 39, 38};  // XOR0x42 "Rotation Back Speed"
-    private static final byte[] S_582012FE = new byte[]{22, 39, 46, 46, 59, 98, 22, 43, 33, 41, 49};  // XOR0x42 "Telly Ticks"
-    private static final byte[] S_59CE950D = new byte[]{3, 55, 54, 45, 17, 54, 55, 33, 41};  // XOR0x42 "AutoStuck"
-    private static final byte[] S_A428DE7 = new byte[]{17, 54, 55, 33, 41, 98, 15, 45, 38, 39};  // XOR0x42 "Stuck Mode"
-    private static final byte[] S_5512692F = new byte[]{17, 54, 45, 50, 98, 15, 45, 52, 39};  // XOR0x42 "Stop Move"
-    private static final byte[] S_27EB6C95 = new byte[]{17, 41, 43, 50, 98, 22, 43, 33, 41, 49};  // XOR0x42 "Skip Ticks"
-    private static final byte[] S_3D4D46D = new byte[]{0, 46, 45, 33, 41};  // XOR0x42 "Block"
-    private static final byte[] S_14D02CCB = new byte[]{36, 29, 115, 114, 119, 112, 115, 114, 29};  // XOR0x42 "f_105210_"
-    private static final byte[] S_58723A72 = new byte[]{43, 49, 6, 39, 49, 54, 48, 45, 59, 43, 44, 37};  // XOR0x42 "isDestroying"
     public static ScaffoldModule INSTANCE;
     public static float targetYaw;
     public static float targetPitch;
@@ -76,6 +66,7 @@ extends Module {
     public static double freezeMY;
     public static double freezeMZ;
     public static float freezeFall;
+    private static Field moveVectorField;
     private final BooleanSetting f5 = new BooleanSetting("Auto 3rd Person", true);
     private final BooleanSetting telly = new BooleanSetting("Telly", true);
     private final BooleanSetting snap = new BooleanSetting("Snap", false);
@@ -108,6 +99,12 @@ extends Module {
 
     public ScaffoldModule() {
         super("Scaffold", Category.PLAYER);
+        this.subscribeIncoming(this::hIncomingPacket);
+        this.subscribeMovementInput(this::hMovementInput);
+        this.subscribeOutgoing(this::hOutgoingPacket);
+        this.subscribePlayerTick(this::hPlayerTick);
+        this.subscribePreTick(this::hPreTick);
+        this.subscribeRender2D(this::hRender2D);
         INSTANCE = this;
         this.values.add(this.f5);
         this.values.add(this.telly);
@@ -163,6 +160,221 @@ extends Module {
         }
     }
 
+    @Override
+    public void onEnable() {
+        if (!this.blockCounterDisplay.isAnimating()) {
+            this.blockCounterDisplay.reset();
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            this.oldSlot = mc.player.getInventory().getSelectedSlot();
+            if (((Boolean)this.f5.get()).booleanValue()) {
+                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            }
+        }
+        this.airTick = 0;
+        if (mc.player != null) {
+            this.yLevel = (int)Math.floor(mc.player.getY()) - 1;
+        }
+        this.blockPos = null;
+        this.enumFacing = null;
+        this.rotateCount = 0;
+        this.checkedBlock = false;
+        this.rotation = null;
+        hasTargetRotation = false;
+        this.baseY = -1.0;
+        this.bigVelocityTick = 0;
+        this.morekbStuckTick = 0;
+        this.stuckCooldown = 0;
+        this.shouldCancelMove = false;
+        stopMoveActive = false;
+        stopMoveRestore = false;
+    }
+
+    @Override
+    public void onDisable() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            if (this.oldSlot != -1) {
+                mc.player.getInventory().setSelectedSlot(this.oldSlot);
+            }
+            if (((Boolean)this.f5.get()).booleanValue()) {
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+            }
+        }
+        RotationManager.clear();
+        hasTargetRotation = false;
+        if (mc.player != null && stopMoveActive) {
+            mc.player.setNoGravity(false);
+        }
+        stopMoveActive = false;
+        stopMoveRestore = false;
+        this.shouldCancelMove = false;
+        this.baseY = -1.0;
+        this.bigVelocityTick = 0;
+        this.morekbStuckTick = 0;
+        this.stuckCooldown = 0;
+    }
+
+    private void hPreTick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) {
+            return;
+        }
+        hasTargetRotation = false;
+        this.sentSwingThisTick = false;
+        this.sentPlaceThisTick = false;
+        int slotID = this.findValidBlockSlot();
+        if (slotID != -1 && mc.player.getInventory().getSelectedSlot() != slotID) {
+            mc.player.getInventory().setSelectedSlot(slotID);
+        }
+        if (mc.player.onGround()) {
+            this.yLevel = (int)Math.floor(mc.player.getY()) - 1;
+        }
+        this.getBlockInfo();
+        if (this.rotation == null || this.onAir()) {
+            this.rotation = this.getRotation(this.blockPos, this.enumFacing);
+        }
+        if (((Boolean)this.telly.get()).booleanValue()) {
+            if (mc.player.onGround()) {
+                this.airTick = 0;
+                this.blockPos = null;
+                this.enumFacing = null;
+                Rotation targetRot = new Rotation(mc.player.getYRot(), mc.player.getXRot());
+                Rotation smoothed = RotationUtil.smooth(targetRot, ((Float)this.rotateBackSpeed.get()).floatValue());
+                targetYaw = smoothed.getYaw();
+                targetPitch = smoothed.getPitch();
+                if (Math.abs(Mth.wrapDegrees((float)(targetYaw - targetRot.getYaw()))) > 1.0f || Math.abs(targetPitch - targetRot.getPitch()) > 1.0f) {
+                    hasTargetRotation = true;
+                }
+            } else {
+                if ((float)this.airTick >= ((Float)this.tellyTick.get()).floatValue()) {
+                    if (this.blockPos == null || this.enumFacing == null) {
+                        ++this.airTick;
+                        return;
+                    }
+                    boolean reachable = true;
+                    if (mc.player.getDeltaMovement().y < -0.1) {
+                        PlayerMotionSimulator fallingPlayer = new PlayerMotionSimulator((Player)mc.player);
+                        fallingPlayer.calculate(2);
+                        if ((double)this.blockPos.getY() > fallingPlayer.y) {
+                            reachable = false;
+                        }
+                    }
+                    if (this.checkedBlock && !reachable && this.rotateCount < 8 && !this.useStopMove() && this.rescueEnabled()) {
+                        ++this.rotateCount;
+                        ++Module.skipTicks;
+                        if (mc.getConnection() != null) {
+                            mc.getConnection().send((Packet)new ServerboundMovePlayerPacket.Rot(this.rotation.getYaw(), this.rotation.getPitch(), mc.player.onGround(), mc.player.horizontalCollision));
+                        }
+                        this.place(false);
+                    } else {
+                        Rotation smoothed = RotationUtil.smooth(this.rotation, ((Float)this.rotateSpeed.get()).floatValue());
+                        targetYaw = smoothed.getYaw();
+                        targetPitch = smoothed.getPitch();
+                        hasTargetRotation = true;
+                        this.place();
+                        this.rotateCount = Math.max(0, this.rotateCount - 1);
+                    }
+                }
+                ++this.airTick;
+            }
+        } else {
+            Rotation smoothed;
+            if (this.blockPos == null && this.rotation == null) {
+                Rotation targetRot = new Rotation(Mth.wrapDegrees((float)(mc.player.getYRot() - 180.0f)), 89.64f);
+                smoothed = RotationUtil.smooth(targetRot, ((Float)this.rotateSpeed.get()).floatValue());
+                targetYaw = smoothed.getYaw();
+                targetPitch = smoothed.getPitch();
+                hasTargetRotation = true;
+            }
+            if (this.onAir() || !((Boolean)this.snap.get()).booleanValue()) {
+                boolean reachable = this.blockPos != null;
+                boolean bl = reachable;
+                if (mc.player.getDeltaMovement().y < -0.1) {
+                    PlayerMotionSimulator fallingPlayer = new PlayerMotionSimulator((Player)mc.player);
+                    fallingPlayer.calculate(2);
+                    if (this.blockPos != null && (double)this.blockPos.getY() > fallingPlayer.y) {
+                        reachable = false;
+                    }
+                }
+                if (this.checkedBlock && !reachable && this.rotateCount < 8 && !this.useStopMove() && this.rescueEnabled()) {
+                    ++this.rotateCount;
+                    ++Module.skipTicks;
+                    if (mc.getConnection() != null) {
+                        mc.getConnection().send((Packet)new ServerboundMovePlayerPacket.Rot(this.rotation.getYaw(), this.rotation.getPitch(), mc.player.onGround(), mc.player.horizontalCollision));
+                    }
+                    this.place(false);
+                } else if (this.rotation != null) {
+                    smoothed = RotationUtil.smooth(this.rotation, ((Float)this.rotateSpeed.get()).floatValue());
+                    targetYaw = smoothed.getYaw();
+                    targetPitch = smoothed.getPitch();
+                    hasTargetRotation = true;
+                    this.place();
+                    this.rotateCount = Math.max(0, this.rotateCount - 1);
+                }
+            }
+        }
+    }
+
+    private void hRender2D(GuiGraphics graphics, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            this.blockCounterDisplay.reset();
+            return;
+        }
+        int count = ItemUtil.getBlockCountInInventory();
+        ItemStack held = mc.player.getMainHandItem();
+        ItemStack displayStack = ItemUtil.isValidStack(held) ? held : ItemUtil.getBestBlock();
+        EagleModule eagle = ModuleManager.getModule(EagleModule.class);
+        boolean paired = eagle != null && (eagle.enabled && (Boolean)eagle.block.get() != false || eagle.isBlockDisplayAnimating());
+        this.blockCounterDisplay.render(graphics, displayStack, count, 256, paired ? 54.0f : 30.0f, this.enabled && (Boolean)this.block.get() != false);
+    }
+
+    private static Input withJump(Input keys, boolean jump) {
+        return new Input(keys.forward(), keys.backward(), keys.left(), keys.right(), jump, keys.shift(), keys.sprint());
+    }
+
+    private static Input withShift(Input keys, boolean shift) {
+        return new Input(keys.forward(), keys.backward(), keys.left(), keys.right(), keys.jump(), shift, keys.sprint());
+    }
+
+    private boolean onAir() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) {
+            return false;
+        }
+        Vec3 baseVec = mc.player.getEyePosition();
+        BlockPos base = BlockPos.containing((double)baseVec.x, (double)this.getYLevel(), (double)baseVec.z);
+        BlockState state = mc.level.getBlockState(base);
+        return state.getBlock() instanceof AirBlock || state.getBlock() instanceof WaterlilyBlock;
+    }
+
+    public int getYLevel() {
+        Minecraft mc = Minecraft.getInstance();
+        if (MoveUtil.isMoving() && mc.player.fallDistance <= 0.25 && ((Boolean)this.telly.get()).booleanValue()) {
+            return this.yLevel;
+        }
+        return (int)Math.floor(mc.player.getY()) - 1;
+    }
+
+    private void beginStop() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        freezeX = mc.player.getX();
+        freezeY = mc.player.getY();
+        freezeZ = mc.player.getZ();
+        freezeMX = mc.player.getDeltaMovement().x;
+        freezeMY = mc.player.getDeltaMovement().y;
+        freezeMZ = mc.player.getDeltaMovement().z;
+        freezeFall = (float)mc.player.fallDistance;
+        stopMoveActive = true;
+        this.shouldCancelMove = true;
+        this.morekbStuckTick = 0;
+    }
+
     private void place() {
         this.place(true);
     }
@@ -202,48 +414,178 @@ extends Module {
         }
     }
 
-    private boolean onAir() {
+    public Rotation getRotation(BlockPos pos, Direction direction) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
-            return false;
+        if (mc.player == null) {
+            return new Rotation(0.0f, 0.0f);
         }
-        Vec3 baseVec = mc.player.getEyePosition();
-        BlockPos base = BlockPos.containing((double)baseVec.x, (double)this.getYLevel(), (double)baseVec.z);
-        BlockState state = mc.level.getBlockState(base);
-        return state.getBlock() instanceof AirBlock || state.getBlock() instanceof WaterlilyBlock;
+        if (pos == null) {
+            return new Rotation(Mth.wrapDegrees((float)(mc.player.getYRot() - 180.0f)), 89.64f);
+        }
+        if (direction == null) {
+            direction = Direction.UP;
+        }
+        Rotation rotations = this.onAir() ? RotationUtil.calculate(pos, direction) : RotationUtil.calculate(pos.getCenter());
+        float[] yawArray = new float[]{Mth.wrapDegrees((float)(mc.player.getYRot() - 135.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), Mth.wrapDegrees((float)(mc.player.getYRot() - 144.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), Mth.wrapDegrees((float)(mc.player.getYRot() - 180.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), Mth.wrapDegrees((float)(mc.player.getYRot() + 144.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), Mth.wrapDegrees((float)(mc.player.getYRot() + 135.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), rotations.getYaw() + MathUtil.getRandomInRange(-0.3f, 0.3f)};
+        float[] pitchArray = new float[]{82.0f + MathUtil.getRandomInRange(-0.3f, 0.3f), rotations.getPitch() + MathUtil.getRandomInRange(-0.3f, 0.3f)};
+        for (float pitch : pitchArray) {
+            for (float yaw : yawArray) {
+                Rotation rotationb = new Rotation(yaw, pitch);
+                boolean hasRotated = RaytraceUtil2.overBlock(rotationb, pos);
+                if (!hasRotated) continue;
+                return rotationb;
+            }
+        }
+        return rotations;
     }
 
-    private double evaluateBlock(Vec3 baseVec, BlockPos pos) {
+    @Override
+    public boolean shouldRender2DWhenDisabled() {
+        return this.blockCounterDisplay.isAnimating();
+    }
+
+    private void hPlayerTick(PlayerPhaseContext event) {
+        if (event.phase != PlayerPhaseContext.Phase.START) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            return -1.0;
+        if (mc.player == null || mc.level == null) {
+            return;
         }
-        BlockState state = mc.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof AirBlock) && !(state.getBlock() instanceof WaterlilyBlock)) {
-            return -1.0;
+        double velocity = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z);
+        if (velocity > 0.4 && !mc.player.onGround()) {
+            this.bigVelocityTick = 3;
+        } else if (this.bigVelocityTick > 0) {
+            --this.bigVelocityTick;
         }
-        if (pos.getY() > this.getYLevel()) {
-            return -1.0;
+        if (!((Boolean)this.autoStuck.get()).booleanValue() || !this.stuckMode.isMode("Stop Move")) {
+            this.releaseStop();
+            this.stuckCooldown = 0;
+            return;
         }
-        Vec3 center = new Vec3((double)pos.getX() + 0.5, (double)pos.getY(), (double)pos.getZ() + 0.5);
-        double bestDistSq = Double.MAX_VALUE;
-        Direction bestDir = null;
-        for (Direction dir : Direction.values()) {
-            Vec3 vec3;
-            Vec3 relevant;
-            double distSq;
-            Vec3 hit = center.add(new Vec3((double)dir.getNormal().getX(), (double)dir.getNormal().getY(), (double)dir.getNormal().getZ()).scale(0.5));
-            BlockPos baseBlockPos = pos.relative(dir);
-            if (!this.isSolidAndNonInteractive(mc.level.getBlockState(baseBlockPos), baseBlockPos) || !((distSq = (relevant = hit.subtract(baseVec)).lengthSqr()) <= 20.25) || !(relevant.dot(vec3 = new Vec3((double)dir.getNormal().getX(), (double)dir.getNormal().getY(), (double)dir.getNormal().getZ())) >= 0.0) || dir.getOpposite() == Direction.UP && MoveUtil.isMoving() && this.behavesAsIfJumpReleased() || !(distSq < bestDistSq)) continue;
-            bestDistSq = distSq;
-            bestDir = dir.getOpposite();
-            this.candidateBlockPos = baseBlockPos;
+        if (mc.player.onGround()) {
+            this.baseY = (double)((int)mc.player.getY()) - 0.2;
+            this.releaseStop();
+            this.bigVelocityTick = 0;
+            this.stuckCooldown = 0;
+            return;
         }
-        if (bestDir != null) {
-            this.candidateFacing = bestDir;
-            return bestDistSq;
+        if (this.baseY == -1.0) {
+            this.baseY = (double)((int)mc.player.getY()) - 0.2;
         }
-        return -1.0;
+        boolean isBelowGroundY = mc.player.getY() < this.baseY;
+        boolean falling = mc.player.getDeltaMovement().y < -0.08 && mc.player.fallDistance > 1.0;
+        boolean velocityDanger = this.bigVelocityTick > 0 && !mc.player.onGround();
+        boolean hasNearSupport = this.hasSupportBelowPlayer(1);
+        boolean canPlace = false;
+        if (this.blockPos != null) {
+            double dz;
+            double dy;
+            double dx = (double)this.blockPos.getX() + 0.5 - mc.player.getX();
+            double distSq = dx * dx + (dy = (double)this.blockPos.getY() + 0.5 - (mc.player.getY() + (double)mc.player.getEyeHeight())) * dy + (dz = (double)this.blockPos.getZ() + 0.5 - mc.player.getZ()) * dz;
+            canPlace = distSq <= 20.160100000000003;
+            boolean bl = canPlace;
+        }
+        if (this.shouldCancelMove) {
+            ++this.morekbStuckTick;
+            if (hasNearSupport) {
+                this.releaseStop();
+                return;
+            }
+            if (this.morekbStuckTick >= 5 || !canPlace) {
+                this.releaseStop();
+                this.stuckCooldown = 6;
+            } else {
+                this.refreshStop();
+                return;
+            }
+        }
+        if (this.stuckCooldown > 0) {
+            --this.stuckCooldown;
+            return;
+        }
+        if (this.blockPos == null || !canPlace || hasNearSupport || !this.onAir()) {
+            return;
+        }
+        if (velocityDanger || isBelowGroundY && falling) {
+            this.beginStop();
+        }
+    }
+
+    private static Field moveVectorField() {
+        if (moveVectorField == null) {
+            try {
+                Field field = ClientInput.class.getDeclaredField("moveVector");
+                field.setAccessible(true);
+                moveVectorField = field;
+            }
+            catch (Exception exception) {
+                return null;
+            }
+        }
+        return moveVectorField;
+    }
+
+    private boolean hIncomingPacket(Packet<?> packet) {
+        ClientboundSetEntityMotionPacket motion;
+        if (!stopMoveActive) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return false;
+        }
+        return packet instanceof ClientboundSetEntityMotionPacket && (motion = (ClientboundSetEntityMotionPacket)packet).getId() == mc.player.getId();
+    }
+
+    private void hMovementInput(ClientInput input) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        if (stopMoveActive) {
+            input.keyPresses = Input.EMPTY;
+            ScaffoldModule.stopMoveVector(input);
+            return;
+        }
+        if (mc.player.onGround() && !mc.options.keyJump.isDown() && MoveUtil.isMoving() && ((Boolean)this.telly.get()).booleanValue()) {
+            input.keyPresses = ScaffoldModule.withJump(input.keyPresses, true);
+        }
+        if (((Boolean)this.safeWalk.get()).booleanValue() && !((Boolean)this.telly.get()).booleanValue() && mc.player.onGround() && EagleModule.isOnBlockEdge(0.3f, true)) {
+            input.keyPresses = ScaffoldModule.withShift(input.keyPresses, true);
+        }
+    }
+
+    private static void stopMoveVector(ClientInput input) {
+        Field field = ScaffoldModule.moveVectorField();
+        if (field == null) {
+            return;
+        }
+        try {
+            field.set(input, Vec2.ZERO);
+        }
+        catch (Exception exception) {
+            // empty catch block
+        }
+    }
+
+    private boolean hOutgoingPacket(Packet<?> packet) {
+        if (packet instanceof ServerboundSwingPacket) {
+            if (this.sentSwingThisTick) {
+                return true;
+            }
+            this.sentSwingThisTick = true;
+        } else if (packet instanceof ServerboundUseItemOnPacket) {
+            if (this.sentPlaceThisTick) {
+                return true;
+            }
+            this.sentPlaceThisTick = true;
+        }
+        return false;
+    }
+
+    boolean isBlockDisplayAnimating() {
+        return this.blockCounterDisplay.isAnimating();
     }
 
     private void getBlockInfo() {
@@ -288,19 +630,44 @@ extends Module {
         return (Boolean)this.autoStuck.get();
     }
 
-    public int getYLevel() {
+    private double evaluateBlock(Vec3 baseVec, BlockPos pos) {
         Minecraft mc = Minecraft.getInstance();
-        if (MoveUtil.isMoving() && (double)mc.player.fallDistance <= 0.25 && ((Boolean)this.telly.get()).booleanValue()) {
-            return this.yLevel;
+        if (mc.level == null) {
+            return -1.0;
         }
-        return (int)Math.floor(mc.player.getY()) - 1;
+        BlockState state = mc.level.getBlockState(pos);
+        if (!(state.getBlock() instanceof AirBlock) && !(state.getBlock() instanceof WaterlilyBlock)) {
+            return -1.0;
+        }
+        if (pos.getY() > this.getYLevel()) {
+            return -1.0;
+        }
+        Vec3 center = new Vec3((double)pos.getX() + 0.5, (double)pos.getY(), (double)pos.getZ() + 0.5);
+        double bestDistSq = Double.MAX_VALUE;
+        Direction bestDir = null;
+        for (Direction dir : Direction.values()) {
+            Vec3 vec3;
+            Vec3 relevant;
+            double distSq;
+            Vec3 hit = center.add(new Vec3((double)dir.getUnitVec3i().getX(), (double)dir.getUnitVec3i().getY(), (double)dir.getUnitVec3i().getZ()).scale(0.5));
+            BlockPos baseBlockPos = pos.relative(dir);
+            if (!this.isSolidAndNonInteractive(mc.level.getBlockState(baseBlockPos), baseBlockPos) || !((distSq = (relevant = hit.subtract(baseVec)).lengthSqr()) <= 20.25) || !(relevant.dot(vec3 = new Vec3((double)dir.getUnitVec3i().getX(), (double)dir.getUnitVec3i().getY(), (double)dir.getUnitVec3i().getZ())) >= 0.0) || dir.getOpposite() == Direction.UP && MoveUtil.isMoving() && this.behavesAsIfJumpReleased() || !(distSq < bestDistSq)) continue;
+            bestDistSq = distSq;
+            bestDir = dir.getOpposite();
+            this.candidateBlockPos = baseBlockPos;
+        }
+        if (bestDir != null) {
+            this.candidateFacing = bestDir;
+            return bestDistSq;
+        }
+        return -1.0;
     }
 
     private int findValidBlockSlot() {
         Minecraft mc = Minecraft.getInstance();
         for (int i = 0; i < 9; ++i) {
             ItemStack stack = mc.player.getInventory().getItem(i);
-            if (!InventoryUtil.isValidStack(stack)) continue;
+            if (!ItemUtil.isValidStack(stack)) continue;
             return i;
         }
         return -1;
@@ -308,149 +675,6 @@ extends Module {
 
     private boolean useStopMove() {
         return (Boolean)this.autoStuck.get() != false && this.stuckMode.isMode("Stop Move");
-    }
-
-    private void refreshStop() {
-        stopMoveActive = true;
-    }
-
-    private Vec3 getPlaceVector(BlockPos pos, Direction face) {
-        double x = (double)pos.getX() + 0.5;
-        double y = (double)pos.getY() + 0.5;
-        double z = (double)pos.getZ() + 0.5;
-        if (face != Direction.UP && face != Direction.DOWN) {
-            y += 0.08;
-        } else {
-            x += (double) MathUtil.getRandomInRange(-0.3f, 0.3f);
-            z += (double) MathUtil.getRandomInRange(-0.3f, 0.3f);
-        }
-        if (face == Direction.WEST || face == Direction.EAST) {
-            z += (double) MathUtil.getRandomInRange(-0.3f, 0.3f);
-        }
-        if (face == Direction.SOUTH || face == Direction.NORTH) {
-            x += (double) MathUtil.getRandomInRange(-0.3f, 0.3f);
-        }
-        return new Vec3(x, y, z);
-    }
-
-    private void beginStop() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return;
-        }
-        freezeX = mc.player.getX();
-        freezeY = mc.player.getY();
-        freezeZ = mc.player.getZ();
-        freezeMX = mc.player.getDeltaMovement().x;
-        freezeMY = mc.player.getDeltaMovement().y;
-        freezeMZ = mc.player.getDeltaMovement().z;
-        freezeFall = mc.player.fallDistance;
-        stopMoveActive = true;
-        this.shouldCancelMove = true;
-        this.morekbStuckTick = 0;
-    }
-
-    private void releaseStop() {
-        if (stopMoveActive) {
-            stopMoveRestore = true;
-        }
-        stopMoveActive = false;
-        this.shouldCancelMove = false;
-        this.morekbStuckTick = 0;
-    }
-
-    @Override
-    public void onDisable() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            if (this.oldSlot != -1) {
-                mc.player.getInventory().selected = this.oldSlot;
-            }
-            if (((Boolean)this.f5.get()).booleanValue()) {
-                mc.options.setCameraType(CameraType.FIRST_PERSON);
-            }
-        }
-        RotationManager.clear();
-        hasTargetRotation = false;
-        if (mc.player != null && stopMoveActive) {
-            mc.player.setNoGravity(false);
-        }
-        stopMoveActive = false;
-        stopMoveRestore = false;
-        this.shouldCancelMove = false;
-        this.baseY = -1.0;
-        this.bigVelocityTick = 0;
-        this.morekbStuckTick = 0;
-        this.stuckCooldown = 0;
-    }
-
-    @Override
-    public void onEnable() {
-        if (!this.blockCounterDisplay.isAnimating()) {
-            this.blockCounterDisplay.reset();
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            this.oldSlot = mc.player.getInventory().selected;
-            if (((Boolean)this.f5.get()).booleanValue()) {
-                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            }
-        }
-        this.airTick = 0;
-        if (mc.player != null) {
-            this.yLevel = (int)Math.floor(mc.player.getY()) - 1;
-        }
-        this.blockPos = null;
-        this.enumFacing = null;
-        this.rotateCount = 0;
-        this.checkedBlock = false;
-        this.rotation = null;
-        hasTargetRotation = false;
-        this.baseY = -1.0;
-        this.bigVelocityTick = 0;
-        this.morekbStuckTick = 0;
-        this.stuckCooldown = 0;
-        this.shouldCancelMove = false;
-        stopMoveActive = false;
-        stopMoveRestore = false;
-    }
-
-    public Rotation getRotation(BlockPos pos, Direction direction) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return new Rotation(0.0f, 0.0f);
-        }
-        if (pos == null) {
-            return new Rotation(Mth.wrapDegrees((float)(mc.player.getYRot() - 180.0f)), 89.64f);
-        }
-        if (direction == null) {
-            direction = Direction.UP;
-        }
-        Rotation rotations = this.onAir() ? RotationUtil.calculate(pos, direction) : RotationUtil.calculate(pos.getCenter());
-        float[] yawArray = new float[]{Mth.wrapDegrees((float)(mc.player.getYRot() - 135.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), Mth.wrapDegrees((float)(mc.player.getYRot() - 144.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), Mth.wrapDegrees((float)(mc.player.getYRot() - 180.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), Mth.wrapDegrees((float)(mc.player.getYRot() + 144.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), Mth.wrapDegrees((float)(mc.player.getYRot() + 135.0f)) + MathUtil.getRandomInRange(-0.3f, 0.3f), rotations.getYaw() + MathUtil.getRandomInRange(-0.3f, 0.3f)};
-        float[] pitchArray = new float[]{82.0f + MathUtil.getRandomInRange(-0.3f, 0.3f), rotations.getPitch() + MathUtil.getRandomInRange(-0.3f, 0.3f)};
-        for (float pitch : pitchArray) {
-            for (float yaw : yawArray) {
-                Rotation rotationb = new Rotation(yaw, pitch);
-                boolean hasRotated = RaytraceUtil2.overBlock(rotationb, pos);
-                if (!hasRotated) continue;
-                return rotationb;
-            }
-        }
-        return rotations;
-    }
-
-    @Override
-    public boolean shouldRender2DWhenDisabled() {
-        return this.blockCounterDisplay.isAnimating();
-    }
-
-    boolean isBlockDisplayAnimating() {
-        return this.blockCounterDisplay.isAnimating();
-    }
-
-    private boolean behavesAsIfJumpReleased() {
-        return (Boolean)this.telly.get() != false || !Minecraft.getInstance().options.keyJump.isDown();
     }
 
     private boolean isSolidAndNonInteractive(BlockState state, BlockPos pos) {
@@ -461,6 +685,23 @@ extends Module {
         boolean hasCollision = !state.getCollisionShape((BlockGetter)mc.level, pos).isEmpty();
         boolean hasNoMenu = state.getMenuProvider((Level)mc.level, pos) == null;
         return hasCollision && hasNoMenu;
+    }
+
+    private boolean behavesAsIfJumpReleased() {
+        return (Boolean)this.telly.get() != false || !Minecraft.getInstance().options.keyJump.isDown();
+    }
+
+    private void refreshStop() {
+        stopMoveActive = true;
+    }
+
+    private void releaseStop() {
+        if (stopMoveActive) {
+            stopMoveRestore = true;
+        }
+        stopMoveActive = false;
+        this.shouldCancelMove = false;
+        this.morekbStuckTick = 0;
     }
 
     private boolean hasSupportBelowPlayer(int maxDepth) {
@@ -486,244 +727,23 @@ extends Module {
         return false;
     }
 
-    @Override
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
-            return;
-        }
-        double velocity = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z);
-        if (velocity > 0.4 && !mc.player.onGround()) {
-            this.bigVelocityTick = 3;
-        } else if (this.bigVelocityTick > 0) {
-            --this.bigVelocityTick;
-        }
-        if (!((Boolean)this.autoStuck.get()).booleanValue() || !this.stuckMode.isMode("Stop Move")) {
-            this.releaseStop();
-            this.stuckCooldown = 0;
-            return;
-        }
-        if (mc.player.onGround()) {
-            this.baseY = (double)((int)mc.player.getY()) - 0.2;
-            this.releaseStop();
-            this.bigVelocityTick = 0;
-            this.stuckCooldown = 0;
-            return;
-        }
-        if (this.baseY == -1.0) {
-            this.baseY = (double)((int)mc.player.getY()) - 0.2;
-        }
-        boolean isBelowGroundY = mc.player.getY() < this.baseY;
-        boolean falling = mc.player.getDeltaMovement().y < -0.08 && mc.player.fallDistance > 1.0f;
-        boolean velocityDanger = this.bigVelocityTick > 0 && !mc.player.onGround();
-        boolean hasNearSupport = this.hasSupportBelowPlayer(1);
-        boolean canPlace = false;
-        if (this.blockPos != null) {
-            double dz;
-            double dy;
-            double dx = (double)this.blockPos.getX() + 0.5 - mc.player.getX();
-            double distSq = dx * dx + (dy = (double)this.blockPos.getY() + 0.5 - (mc.player.getY() + (double)mc.player.getEyeHeight())) * dy + (dz = (double)this.blockPos.getZ() + 0.5 - mc.player.getZ()) * dz;
-            canPlace = distSq <= 20.160100000000003;
-            boolean bl = canPlace;
-        }
-        if (this.shouldCancelMove) {
-            ++this.morekbStuckTick;
-            if (hasNearSupport) {
-                this.releaseStop();
-                return;
-            }
-            if (this.morekbStuckTick >= 5 || !canPlace) {
-                this.releaseStop();
-                this.stuckCooldown = 6;
-            } else {
-                this.refreshStop();
-                return;
-            }
-        }
-        if (this.stuckCooldown > 0) {
-            --this.stuckCooldown;
-            return;
-        }
-        if (this.blockPos == null || !canPlace || hasNearSupport || !this.onAir()) {
-            return;
-        }
-        if (velocityDanger || isBelowGroundY && falling) {
-            this.beginStop();
-        }
-    }
-
-    @Override
-    public void onPreTick() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
-            return;
-        }
-        hasTargetRotation = false;
-        this.sentSwingThisTick = false;
-        this.sentPlaceThisTick = false;
-        int slotID = this.findValidBlockSlot();
-        if (slotID != -1 && mc.player.getInventory().selected != slotID) {
-            mc.player.getInventory().selected = slotID;
-        }
-        if (mc.player.onGround()) {
-            this.yLevel = (int)Math.floor(mc.player.getY()) - 1;
-        }
-        this.getBlockInfo();
-        if (this.rotation == null || this.onAir()) {
-            this.rotation = this.getRotation(this.blockPos, this.enumFacing);
-        }
-        if (((Boolean)this.telly.get()).booleanValue()) {
-            if (mc.player.onGround()) {
-                this.airTick = 0;
-                this.blockPos = null;
-                this.enumFacing = null;
-                Rotation targetRot = new Rotation(mc.player.getYRot(), mc.player.getXRot());
-                Rotation smoothed = RotationUtil.smooth(targetRot, ((Float)this.rotateBackSpeed.get()).floatValue());
-                targetYaw = smoothed.getYaw();
-                targetPitch = smoothed.getPitch();
-                if (Math.abs(Mth.wrapDegrees((float)(targetYaw - targetRot.getYaw()))) > 1.0f || Math.abs(targetPitch - targetRot.getPitch()) > 1.0f) {
-                    hasTargetRotation = true;
-                }
-            } else {
-                if ((float)this.airTick >= ((Float)this.tellyTick.get()).floatValue()) {
-                    if (this.blockPos == null || this.enumFacing == null) {
-                        ++this.airTick;
-                        return;
-                    }
-                    boolean reachable = true;
-                    if (mc.player.getDeltaMovement().y < -0.1) {
-                        PlayerData fallingPlayer = new PlayerData((Player)mc.player);
-                        fallingPlayer.calculate(2);
-                        if ((double)this.blockPos.getY() > fallingPlayer.y) {
-                            reachable = false;
-                        }
-                    }
-                    if (this.checkedBlock && !reachable && this.rotateCount < 8 && !this.useStopMove() && this.rescueEnabled()) {
-                        ++this.rotateCount;
-                        ++Module.skipTicks;
-                        if (mc.getConnection() != null) {
-                            mc.getConnection().send((Packet)new ServerboundMovePlayerPacket.Rot(this.rotation.getYaw(), this.rotation.getPitch(), mc.player.onGround()));
-                        }
-                        this.place(false);
-                    } else {
-                        Rotation smoothed = RotationUtil.smooth(this.rotation, ((Float)this.rotateSpeed.get()).floatValue());
-                        targetYaw = smoothed.getYaw();
-                        targetPitch = smoothed.getPitch();
-                        hasTargetRotation = true;
-                        this.place();
-                        this.rotateCount = Math.max(0, this.rotateCount - 1);
-                    }
-                }
-                ++this.airTick;
-            }
+    private Vec3 getPlaceVector(BlockPos pos, Direction face) {
+        double x = (double)pos.getX() + 0.5;
+        double y = (double)pos.getY() + 0.5;
+        double z = (double)pos.getZ() + 0.5;
+        if (face != Direction.UP && face != Direction.DOWN) {
+            y += 0.08;
         } else {
-            Rotation smoothed;
-            if (this.blockPos == null && this.rotation == null) {
-                Rotation targetRot = new Rotation(Mth.wrapDegrees((float)(mc.player.getYRot() - 180.0f)), 89.64f);
-                smoothed = RotationUtil.smooth(targetRot, ((Float)this.rotateSpeed.get()).floatValue());
-                targetYaw = smoothed.getYaw();
-                targetPitch = smoothed.getPitch();
-                hasTargetRotation = true;
-            }
-            if (this.onAir() || !((Boolean)this.snap.get()).booleanValue()) {
-                boolean reachable = this.blockPos != null;
-                boolean bl = reachable;
-                if (mc.player.getDeltaMovement().y < -0.1) {
-                    PlayerData fallingPlayer = new PlayerData((Player)mc.player);
-                    fallingPlayer.calculate(2);
-                    if (this.blockPos != null && (double)this.blockPos.getY() > fallingPlayer.y) {
-                        reachable = false;
-                    }
-                }
-                if (this.checkedBlock && !reachable && this.rotateCount < 8 && !this.useStopMove() && this.rescueEnabled()) {
-                    ++this.rotateCount;
-                    ++Module.skipTicks;
-                    if (mc.getConnection() != null) {
-                        mc.getConnection().send((Packet)new ServerboundMovePlayerPacket.Rot(this.rotation.getYaw(), this.rotation.getPitch(), mc.player.onGround()));
-                    }
-                    this.place(false);
-                } else if (this.rotation != null) {
-                    smoothed = RotationUtil.smooth(this.rotation, ((Float)this.rotateSpeed.get()).floatValue());
-                    targetYaw = smoothed.getYaw();
-                    targetPitch = smoothed.getPitch();
-                    hasTargetRotation = true;
-                    this.place();
-                    this.rotateCount = Math.max(0, this.rotateCount - 1);
-                }
-            }
+            x += (double)MathUtil.getRandomInRange(-0.3f, 0.3f);
+            z += (double)MathUtil.getRandomInRange(-0.3f, 0.3f);
         }
-    }
-
-    @Override
-    public boolean onIncomingPacket(Packet<?> packet) {
-        ClientboundSetEntityMotionPacket motion;
-        if (!stopMoveActive) {
-            return false;
+        if (face == Direction.WEST || face == Direction.EAST) {
+            z += (double)MathUtil.getRandomInRange(-0.3f, 0.3f);
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return false;
+        if (face == Direction.SOUTH || face == Direction.NORTH) {
+            x += (double)MathUtil.getRandomInRange(-0.3f, 0.3f);
         }
-        return packet instanceof ClientboundSetEntityMotionPacket && (motion = (ClientboundSetEntityMotionPacket)packet).getId() == mc.player.getId();
-    }
-
-    @Override
-    public boolean onOutgoingPacket(Packet<?> packet) {
-        if (packet instanceof ServerboundSwingPacket) {
-            if (this.sentSwingThisTick) {
-                return true;
-            }
-            this.sentSwingThisTick = true;
-        } else if (packet instanceof ServerboundUseItemOnPacket) {
-            if (this.sentPlaceThisTick) {
-                return true;
-            }
-            this.sentPlaceThisTick = true;
-        }
-        return false;
-    }
-
-    @Override
-    public void onRender2D(GuiGraphics graphics, float partialTick) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            this.blockCounterDisplay.reset();
-            return;
-        }
-        int count = InventoryUtil.getBlockCountInInventory();
-        ItemStack held = mc.player.getMainHandItem();
-        ItemStack displayStack = InventoryUtil.isValidStack(held) ? held : InventoryUtil.getBestBlock();
-        EagleModule eagle = ModuleManager.getModule(EagleModule.class);
-        boolean paired = eagle != null && (eagle.enabled && (Boolean)eagle.block.get() != false || eagle.isBlockDisplayAnimating());
-        this.blockCounterDisplay.render(graphics, displayStack, count, 256, paired ? 54.0f : 30.0f, this.enabled && (Boolean)this.block.get() != false);
-    }
-
-    @Override
-    public void onMovementInput(Input input) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return;
-        }
-        if (stopMoveActive) {
-            input.forwardImpulse = 0.0f;
-            input.leftImpulse = 0.0f;
-            input.up = false;
-            input.down = false;
-            input.left = false;
-            input.right = false;
-            input.jumping = false;
-            input.shiftKeyDown = false;
-            return;
-        }
-        if (mc.player.onGround() && !mc.options.keyJump.isDown() && MoveUtil.isMoving() && ((Boolean)this.telly.get()).booleanValue()) {
-            input.jumping = true;
-        }
-        if (((Boolean)this.safeWalk.get()).booleanValue() && !((Boolean)this.telly.get()).booleanValue() && mc.player.onGround() && EagleModule.isOnBlockEdge(0.3f, true)) {
-            input.shiftKeyDown = true;
-        }
+        return new Vec3(x, y, z);
     }
 }
 

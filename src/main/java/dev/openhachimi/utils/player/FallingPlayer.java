@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.player;
 
@@ -53,8 +53,8 @@ public final class FallingPlayer {
                 factor *= 1.3f;
             }
             v = factor / v;
-            float sin = Mth.sin((float)(this.yaw * (float)Math.PI / 180.0f));
-            float cos = Mth.cos((float)(this.yaw * (float)Math.PI / 180.0f));
+            float sin = Mth.sin((double)(this.yaw * (float)Math.PI / 180.0f));
+            float cos = Mth.cos((double)(this.yaw * (float)Math.PI / 180.0f));
             this.motionX += (double)((sr *= v) * cos - (fw *= v) * sin);
             this.motionZ += (double)(fw * cos + sr * sin);
         }

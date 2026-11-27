@@ -1,23 +1,30 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
 import dev.openhachimi.event.EventRegistrar;
+import dev.openhachimi.modules.AntibotModule;
+import dev.openhachimi.modules.AutosoupModule;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.KillauraModule;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.TeamsModule;
 import dev.openhachimi.settings.ListSetting;
-import dev.openhachimi.utils.rotation.Rotation;
+import dev.openhachimi.utils.player.PlayerPhaseContext;
 import dev.openhachimi.utils.player.RaytraceUtil2;
+import dev.openhachimi.utils.rotation.Rotation;
 import dev.openhachimi.utils.rotation.RotationUtil;
-
+import java.lang.reflect.Field;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
-import net.minecraft.network.protocol.game.ClientboundPingPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerLookAtPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
@@ -25,15 +32,14 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.event.TickEvent;
+import net.minecraft.world.phys.Vec2;
 
 public class VelocityModule
 extends Module {
-    private static final byte[] S_310A0FD = new byte[]{20, 39, 46, 45, 33, 43, 54, 59};  // XOR0x42 "Velocity"
-    private static final byte[] S_20D759FC = new byte[]{3, 54, 54, 35, 33, 41, 98, 33, 45, 55, 44, 54, 49};  // XOR0x42 "Attack counts"
     public static VelocityModule INSTANCE;
     public static float targetYaw;
     public static float targetPitch;
@@ -46,11 +52,20 @@ extends Module {
     private final Queue<Packet<?>> packets = new ConcurrentLinkedQueue();
     private long lag;
     private float yaw;
+    private static final Field moveVectorField;
 
     public VelocityModule() {
         super("Velocity", Category.COMBAT);
+        this.subscribeIncoming(this::hIncomingPacket);
+        this.subscribeMovementInput(this::hMovementInput);
+        this.subscribePlayerTick(this::hPlayerTick);
+        this.subscribePreTick(this::hPreTick);
         INSTANCE = this;
         this.values.add(this.counts);
+    }
+
+    static {
+        moveVectorField = VelocityModule.resolveMoveVectorField();
     }
 
     private void flush() {
@@ -68,6 +83,39 @@ extends Module {
         }
         catch (Exception exception) {
             // empty catch block
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        delay = false;
+        this.packets.clear();
+        attackQueue = 0;
+        jump = false;
+        hasTargetRotation = false;
+        receiveDamage = false;
+    }
+
+    private void hPreTick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        hasTargetRotation = false;
+        if (delay && mc.player.onGround() && mc.player.isSprinting()) {
+            this.flush();
+            if (receiveDamage) {
+                receiveDamage = false;
+                attackQueue = (Integer)this.counts.get();
+                jump = true;
+            }
+        }
+        if (jump) {
+            Rotation rot = new Rotation(this.yaw, mc.player.getXRot());
+            rot = RotationUtil.smooth(rot, 180.0);
+            targetYaw = rot.getYaw();
+            targetPitch = rot.getPitch();
+            hasTargetRotation = true;
         }
     }
 
@@ -90,24 +138,8 @@ extends Module {
         return entity instanceof Player;
     }
 
-    private static float yawFromMotion(int motionX, int motionZ) {
-        float yaw = (float)(Math.toDegrees(Math.atan2(motionZ, motionX)) + 90.0);
-        return Mth.wrapDegrees((float)yaw);
-    }
-
-    @Override
-    public void onDisable() {
-        delay = false;
-        this.packets.clear();
-        attackQueue = 0;
-        jump = false;
-        hasTargetRotation = false;
-        receiveDamage = false;
-    }
-
-    @Override
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) {
+    private void hPlayerTick(PlayerPhaseContext event) {
+        if (event.phase != PlayerPhaseContext.Phase.START) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -131,32 +163,26 @@ extends Module {
         }
     }
 
-    @Override
-    public void onPreTick() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
+    private static float yawFromMotion(double motionX, double motionZ) {
+        float yaw = (float)(Math.toDegrees(Math.atan2(motionZ, motionX)) + 90.0);
+        return Mth.wrapDegrees((float)yaw);
+    }
+
+    private static void applyForcedForward(ClientInput input, boolean jumpNow) {
+        Input keys = input.keyPresses;
+        input.keyPresses = new Input(true, false, false, false, jumpNow, keys.shift(), keys.sprint());
+        if (moveVectorField == null) {
             return;
         }
-        hasTargetRotation = false;
-        if (delay && mc.player.onGround() && mc.player.isSprinting()) {
-            this.flush();
-            if (receiveDamage) {
-                receiveDamage = false;
-                attackQueue = (Integer)this.counts.get();
-                jump = true;
-            }
+        try {
+            moveVectorField.set(input, new Vec2(0.0f, 1.0f));
         }
-        if (jump) {
-            Rotation rot = new Rotation(this.yaw, mc.player.getXRot());
-            rot = RotationUtil.smooth(rot, 180.0);
-            targetYaw = rot.getYaw();
-            targetPitch = rot.getPitch();
-            hasTargetRotation = true;
+        catch (Throwable throwable) {
+            // empty catch block
         }
     }
 
-    @Override
-    public boolean onIncomingPacket(Packet<?> packet) {
+    private boolean hIncomingPacket(Packet<?> packet) {
         ClientboundSetEntityMotionPacket motionPacket;
         boolean selfMotion;
         ClientboundDamageEventPacket damagePacket;
@@ -184,7 +210,7 @@ extends Module {
             this.onDisable();
         }
         if (packet instanceof ClientboundSetEntityMotionPacket && (motionPacket = (ClientboundSetEntityMotionPacket)packet).getId() == mc.player.getId() && System.currentTimeMillis() - this.lag >= 100L) {
-            this.yaw = VelocityModule.yawFromMotion(motionPacket.getXa(), motionPacket.getZa());
+            this.yaw = VelocityModule.yawFromMotion(motionPacket.getMovement().x, motionPacket.getMovement().z);
             if (!mc.player.onGround() || !mc.player.isSprinting()) {
                 if (!delay) {
                     delay = true;
@@ -202,8 +228,18 @@ extends Module {
         return cancelled;
     }
 
-    @Override
-    public void onMovementInput(Input input) {
+    private static Field resolveMoveVectorField() {
+        try {
+            Field field = ClientInput.class.getDeclaredField("moveVector");
+            field.setAccessible(true);
+            return field;
+        }
+        catch (Throwable throwable) {
+            return null;
+        }
+    }
+
+    private void hMovementInput(ClientInput input) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             return;
@@ -211,14 +247,10 @@ extends Module {
         if (jump) {
             jump = false;
             if (mc.player.onGround()) {
-                input.forwardImpulse = 1.0f;
-                input.leftImpulse = 0.0f;
-                input.jumping = true;
+                VelocityModule.applyForcedForward(input, true);
             }
         } else if (delay && mc.player.onGround()) {
-            input.forwardImpulse = 1.0f;
-            input.leftImpulse = 0.0f;
-            input.jumping = false;
+            VelocityModule.applyForcedForward(input, false);
             if (!AutosoupModule.SPRINT_LOCK) {
                 mc.player.setSprinting(true);
             }

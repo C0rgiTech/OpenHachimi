@@ -1,3 +1,0 @@
-#include "resource.h"
-
-IDR_HACHIMI_JAR RCDATA "@JAR_SOURCE_RC@"

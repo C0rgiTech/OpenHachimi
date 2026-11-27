@@ -1,15 +1,15 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.render.font;
 
 import dev.openhachimi.render.DynamicTexture2D;
-
+import dev.openhachimi.utils.render.font.Glyph;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.HashMap;
-
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.stb.STBTTFontinfo;
 import org.lwjgl.stb.STBTTPackContext;
@@ -31,6 +31,10 @@ public class TrueTypeFont {
     private final int oversample;
     private final int atlasSize;
     private final HashMap<String, Double> widthCache = new HashMap();
+
+    public TrueTypeFont(ByteBuffer buffer, int height, int charRangeFrom, int charRangeTo, int textureSize) {
+        this(buffer, height, charRangeFrom, charRangeTo, textureSize, 2);
+    }
 
     public TrueTypeFont(ByteBuffer buffer, int height, int charRangeFrom, int charRangeTo, int requestedSize, int requestedOversample) {
         int wantOversample;
@@ -83,16 +87,40 @@ public class TrueTypeFont {
         }
     }
 
-    public TrueTypeFont(ByteBuffer buffer, int height, int charRangeFrom, int charRangeTo, int textureSize) {
-        this(buffer, height, charRangeFrom, charRangeTo, textureSize, 2);
+    public Identifier id() {
+        AbstractTexture t = this.texture;
+        if (t instanceof DynamicTexture2D) {
+            return ((DynamicTexture2D)t).id();
+        }
+        return null;
     }
 
     public int getFrom() {
         return this.from;
     }
 
+    public Glyph metricsFor(int code) {
+        int i = code - this.from;
+        if (i < 0 || i >= this.charData.length) {
+            return null;
+        }
+        return this.charData[i];
+    }
+
+    public boolean isPackOk() {
+        return this.packOk;
+    }
+
     public double getHeight() {
         return this.height;
+    }
+
+    public float getScale() {
+        return this.scale;
+    }
+
+    public int getTo() {
+        return this.from + this.charData.length - 1;
     }
 
     public double getWidth(String string) {
@@ -126,43 +154,23 @@ public class TrueTypeFont {
         return this.ascent;
     }
 
-    public Glyph[] getCharData() {
-        return this.charData;
-    }
-
-    public int getTo() {
-        return this.from + this.charData.length - 1;
-    }
-
     public int getOversample() {
         return this.oversample;
+    }
+
+    public Glyph[] getCharData() {
+        return this.charData;
     }
 
     public int getAtlasSize() {
         return this.atlasSize;
     }
 
-    public boolean isPackOk() {
-        return this.packOk;
-    }
-
-    public Glyph metricsFor(int code) {
-        int i = code - this.from;
-        if (i < 0 || i >= this.charData.length) {
-            return null;
-        }
-        return this.charData[i];
-    }
-
-    public float getScale() {
-        return this.scale;
-    }
-
     public static boolean isLegacyHexColorSequence(String string, int startIndex) {
         if (startIndex + 13 >= string.length()) {
             return false;
         }
-        if (string.charAt(startIndex) != '§') {
+        if (string.charAt(startIndex) != '\u00a7') {
             return false;
         }
         char x = string.charAt(startIndex + 1);
@@ -171,7 +179,7 @@ public class TrueTypeFont {
         }
         for (int pair = 0; pair < 6; ++pair) {
             int sectionIndex = startIndex + 2 + pair * 2;
-            if (string.charAt(sectionIndex) != '§') {
+            if (string.charAt(sectionIndex) != '\u00a7') {
                 return false;
             }
             char hexDigit = string.charAt(sectionIndex + 1);

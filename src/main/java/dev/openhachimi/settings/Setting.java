@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.settings;
 
@@ -23,6 +23,10 @@ public abstract class Setting<T> {
         this.defaultValue = value;
     }
 
+    public void reset() {
+        this.value = this.defaultValue;
+    }
+
     public T get() {
         return this.value;
     }
@@ -31,21 +35,15 @@ public abstract class Setting<T> {
         this.value = val;
     }
 
-    public void reset() {
-        this.value = this.defaultValue;
-    }
-
-    public boolean isVisible() {
-        return this.visible.get();
-    }
-
-    public abstract void click(int var1, int var2, int var3, int var4);
-
     public void setVisible(Supplier<Boolean> condition) {
         this.visible = condition;
     }
 
     public abstract String getDisplay();
+
+    public boolean isVisible() {
+        return this.visible.get();
+    }
 
     public void setUnchecked(T val) {
         if (val == null) {
@@ -53,5 +51,7 @@ public abstract class Setting<T> {
         }
         this.value = val;
     }
+
+    public abstract void click(int var1, int var2, int var3, int var4);
 }
 

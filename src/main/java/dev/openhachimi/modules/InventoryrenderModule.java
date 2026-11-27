@@ -1,15 +1,17 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.hud.DraggedHUDManager;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ListSetting;
 import dev.openhachimi.settings.NumberSetting;
-import dev.openhachimi.utils.render.shader.Shader;
-import dev.openhachimi.hud.DraggedHUDManager;
+import dev.openhachimi.utils.render.RenderContext;
 import dev.openhachimi.utils.render.RenderUtil;
-
+import dev.openhachimi.utils.render.WorldRenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.ItemStack;
@@ -17,13 +19,6 @@ import org.lwjgl.glfw.GLFW;
 
 public class InventoryrenderModule
 extends Module {
-    private static final byte[] S_705989F2 = new byte[]{11, 44, 52, 39, 44, 54, 45, 48, 59, 16, 39, 44, 38, 39, 48};  // XOR0x42 "InventoryRender"
-    private static final byte[] S_58 = new byte[]{26};
-    private static final byte[] S_59 = new byte[]{27};
-    private static final byte[] S_1CDF08E3 = new byte[]{17, 46, 45, 54, 98, 17, 43, 56, 39};  // XOR0x42 "Slot Size"
-    private static final byte[] S_17B08FEB = new byte[]{13, 50, 35, 33, 43, 54, 59};  // XOR0x42 "Opacity"
-    private static final byte[] S_5842AEB8 = new byte[]{14, 43, 37, 42, 54, 98, 0, 35, 33, 41, 37, 48, 45, 55, 44, 38};  // XOR0x42 "Light Background"
-    private static final byte[] S_5D827E6E = new byte[]{17, 42, 45, 53, 98, 11, 54, 39, 47, 98, 1, 45, 55, 44, 54, 49};  // XOR0x42 "Show Item Counts"
     private static final int COLUMNS = 9;
     private static final int ROWS = 3;
     private static final int HOTBAR_START = 0;
@@ -44,6 +39,7 @@ extends Module {
 
     public InventoryrenderModule() {
         super("InventoryRender", Category.RENDER);
+        this.subscribeRender2D(this::hRender2D);
         this.values.add(this.posX);
         this.values.add(this.posY);
         this.values.add(this.slotSize);
@@ -64,21 +60,9 @@ extends Module {
         return -1.0f;
     }
 
-    private static void highlight(GuiGraphics graphics, Minecraft mc, float gridX, float gridY, float size, float step, boolean light, float op, float invH, float hotY) {
-        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
-        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
-        int hoverAlpha = Math.round((float)(light ? 32 : 30) * op);
-        int hoverColor = hoverAlpha << 24 | (light ? 0 : 0xFFFFFF);
-        for (int row = 0; row < 3; ++row) {
-            float slotY = gridY + (float)row * step;
-            float hit = InventoryrenderModule.hit(mouseX, mouseY, gridX, slotY, size, step);
-            if (!(hit >= 0.0f)) continue;
-            InventoryrenderModule.rounded(graphics, hit, slotY, size, size, 3.5f, hoverColor);
-            return;
-        }
-        float hit = InventoryrenderModule.hit(mouseX, mouseY, gridX, hotY, size, step);
-        if (hit >= 0.0f) {
-            InventoryrenderModule.rounded(graphics, hit, hotY, size, size, 3.5f, hoverColor);
+    private static void rounded(GuiGraphics graphics, float x, float y, float width, float height, float radius, int color) {
+        if (!WorldRenderUtil.box(RenderContext.matrix(), x, y, width, height, radius, color)) {
+            RenderUtil.drawRoundedRect(graphics, x, y, width, height, radius, color);
         }
     }
 
@@ -100,27 +84,7 @@ extends Module {
         }
     }
 
-    private static float[] handleDrag(Minecraft mc, float x, float y, float width, float height) {
-        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
-        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
-        boolean down = GLFW.glfwGetMouseButton((long)mc.getWindow().getWindow(), (int)0) == 1;
-        DraggedHUDManager.updateMouse(mouseX, mouseY, down);
-        DraggedHUDManager.offer(OWNER, x - 5.0f, y - 5.0f, width + 10.0f, height + 10.0f);
-        if (!DraggedHUDManager.isActive(OWNER)) {
-            return new float[]{x, y};
-        }
-        return new float[]{(float)mouseX - DraggedHUDManager.grabOffsetX(), (float)mouseY - DraggedHUDManager.grabOffsetY()};
-    }
-
-    private static void rounded(GuiGraphics graphics, float x, float y, float width, float height, float radius, int color) {
-        graphics.flush();
-        if (!Shader.box(graphics.pose().last().pose(), x, y, width, height, radius, color)) {
-            RenderUtil.drawRoundedRect(graphics, x, y, width, height, radius, color);
-        }
-    }
-
-    @Override
-    public void onRender2D(GuiGraphics graphics, float partialTick) {
+    private void hRender2D(GuiGraphics graphics, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             return;
@@ -161,9 +125,38 @@ extends Module {
         InventoryrenderModule.drawSlots(graphics, mc, gridX, hotY, size, step, 1, 0, slotColor, counts);
         float divY = gridY + invH + 3.0f;
         int divAlpha = Math.round((float)(light ? 26 : 18) * op);
-        graphics.flush();
-        Shader.capsule(graphics.pose().last().pose(), gridX + 2.0f, divY, gridX + gridW - 2.0f, divY, 0.5f, divAlpha << 24 | rimRgb);
+        WorldRenderUtil.capsule(RenderContext.matrix(), gridX + 2.0f, divY, gridX + gridW - 2.0f, divY, 0.5f, divAlpha << 24 | rimRgb);
         InventoryrenderModule.highlight(graphics, mc, gridX, gridY, size, step, light, op, invH, hotY);
+    }
+
+    private static float[] handleDrag(Minecraft mc, float x, float y, float width, float height) {
+        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
+        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
+        boolean down = GLFW.glfwGetMouseButton((long)mc.getWindow().handle(), (int)0) == 1;
+        DraggedHUDManager.updateMouse(mouseX, mouseY, down);
+        DraggedHUDManager.offer(OWNER, x - 5.0f, y - 5.0f, width + 10.0f, height + 10.0f);
+        if (!DraggedHUDManager.isActive(OWNER)) {
+            return new float[]{x, y};
+        }
+        return new float[]{(float)mouseX - DraggedHUDManager.grabOffsetX(), (float)mouseY - DraggedHUDManager.grabOffsetY()};
+    }
+
+    private static void highlight(GuiGraphics graphics, Minecraft mc, float gridX, float gridY, float size, float step, boolean light, float op, float invH, float hotY) {
+        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
+        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
+        int hoverAlpha = Math.round((float)(light ? 32 : 30) * op);
+        int hoverColor = hoverAlpha << 24 | (light ? 0 : 0xFFFFFF);
+        for (int row = 0; row < 3; ++row) {
+            float slotY = gridY + (float)row * step;
+            float hit = InventoryrenderModule.hit(mouseX, mouseY, gridX, slotY, size, step);
+            if (!(hit >= 0.0f)) continue;
+            InventoryrenderModule.rounded(graphics, hit, slotY, size, size, 3.5f, hoverColor);
+            return;
+        }
+        float hit = InventoryrenderModule.hit(mouseX, mouseY, gridX, hotY, size, step);
+        if (hit >= 0.0f) {
+            InventoryrenderModule.rounded(graphics, hit, hotY, size, size, 3.5f, hoverColor);
+        }
     }
 }
 

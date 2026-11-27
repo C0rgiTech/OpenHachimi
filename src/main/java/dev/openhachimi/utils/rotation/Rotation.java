@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.rotation;
 
@@ -23,12 +23,12 @@ public class Rotation {
         return this.yaw;
     }
 
-    public float getPitch() {
-        return this.pitch;
-    }
-
     public void setYaw(float yaw) {
         this.yaw = yaw;
+    }
+
+    public float getPitch() {
+        return this.pitch;
     }
 
     public void setPitch(float pitch) {

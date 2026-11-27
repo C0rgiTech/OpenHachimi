@@ -1,19 +1,14 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ListSetting;
 import dev.openhachimi.settings.NumberSetting;
 import dev.openhachimi.utils.W2SUtil;
-
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,11 +16,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
@@ -36,7 +28,6 @@ import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector2fc;
 import org.joml.Vector4f;
@@ -44,23 +35,9 @@ import org.joml.Vector4fc;
 
 public class ChestespModule
 extends Module {
-    private static final byte[] S_605A9EE1 = new byte[]{1, 42, 39, 49, 54, 7, 17, 18};  // XOR0x42 "ChestESP"
-    private static final byte[] S_783DE5B2 = new byte[]{1, 42, 39, 49, 54, 49};  // XOR0x42 "Chests"
-    private static final byte[] S_5021A62A = new byte[]{7, 44, 38, 39, 48, 98, 1, 42, 39, 49, 54, 49};  // XOR0x42 "Ender Chests"
-    private static final byte[] S_4F5D2D6D = new byte[]{0, 35, 48, 48, 39, 46, 49};  // XOR0x42 "Barrels"
-    private static final byte[] S_4D909985 = new byte[]{17, 42, 55, 46, 41, 39, 48, 98, 0, 45, 58, 39, 49};  // XOR0x42 "Shulker Boxes"
-    private static final byte[] S_2489529F = new byte[]{10, 45, 50, 50, 39, 48, 49};  // XOR0x42 "Hoppers"
-    private static final byte[] S_6A1EF685 = new byte[]{6, 48, 45, 50, 50, 39, 48, 49};  // XOR0x42 "Droppers"
-    private static final byte[] S_3512087E = new byte[]{6, 43, 49, 50, 39, 44, 49, 39, 48, 49};  // XOR0x42 "Dispensers"
-    private static final byte[] S_5D8F823B = new byte[]{4, 55, 48, 44, 35, 33, 39, 49};  // XOR0x42 "Furnaces"
-    private static final byte[] S_1506681D = new byte[]{0, 48, 39, 53, 43, 44, 37, 98, 17, 54, 35, 44, 38, 49};  // XOR0x42 "Brewing Stands"
-    private static final byte[] S_6530C1FC = new byte[]{14, 39, 33, 54, 39, 48, 44, 49};  // XOR0x42 "Lecterns"
-    private static final byte[] S_4B1491D = new byte[]{16, 35, 44, 37, 39};  // XOR0x42 "Range"
-    private static final byte[] S_3C6C13E = new byte[]{3, 46, 50, 42, 35};  // XOR0x42 "Alpha"
     private static final float NEAR_W = 0.02f;
     private static final int POLY_CAP = 16;
     private static final int[][] BOX_FACES = new int[][]{{0, 1, 2, 3}, {4, 5, 6, 7}, {0, 1, 5, 4}, {3, 2, 6, 7}, {0, 3, 7, 4}, {1, 2, 6, 5}};
-    private static final float[][] AA_OFFSETS = ChestespModule.buildAaOffsets();
     private static final int[] UNOPENED_RGB = new int[]{61, 214, 140};
     private static final int[] OPENED_RGB = new int[]{232, 77, 90};
     private final BooleanSetting chests = new BooleanSetting("Chests", true);
@@ -96,6 +73,9 @@ extends Module {
             this.scratchClip[i] = new Vector4f();
         }
         this.renderList = new ArrayList<ClipBox>();
+        this.subscribeRender2D(this::hRender2D);
+        this.subscribeRender3D(this::hRender3D);
+        this.subscribeWorldChange(this::hWorldChange);
         for (i = 0; i < 16; ++i) {
             this.nearPoly[i] = new Vector4f();
             this.screenPoly[i] = new Vector2f();
@@ -116,19 +96,105 @@ extends Module {
         this.values.add(this.alpha);
     }
 
-    private void drawAll(GuiGraphics graphics) {
-        Matrix4f matrix4f = graphics.pose().last().pose();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.setShaderColor((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
-        RenderSystem.setShader((Supplier)new Supplier<ShaderInstance>(){
+    private AABB boxFor(Minecraft mc, BlockEntity be, BlockPos pos) {
+        return new AABB(pos);
+    }
 
-            @Override
-            public ShaderInstance get() {
-                return GameRenderer.getPositionColorShader();
+    @Override
+    public void onEnable() {
+        this.boxes.clear();
+        this.renderCount = 0;
+    }
+
+    @Override
+    public void onDisable() {
+        this.boxes.clear();
+        this.renderCount = 0;
+    }
+
+    private void hRender3D() {
+        Minecraft mc = Minecraft.getInstance();
+        this.boxes.clear();
+        this.renderCount = 0;
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+        W2SUtil.updateMatrices();
+        int limit = (Integer)this.range.get();
+        double limitSq = (double)limit * (double)limit;
+        Vec3 eye = mc.player.getEyePosition();
+        int cx = (int)Math.floor(eye.x);
+        int cy = (int)Math.floor(eye.y);
+        int cz = (int)Math.floor(eye.z);
+        int chunkRadius = (limit >> 4) + 1;
+        int pcx = cx >> 4;
+        int pcz = cz >> 4;
+        for (int chx = pcx - chunkRadius; chx <= pcx + chunkRadius; ++chx) {
+            for (int chz = pcz - chunkRadius; chz <= pcz + chunkRadius; ++chz) {
+                LevelChunk chunk = mc.level.getChunkSource().getChunk(chx, chz, false);
+                if (chunk == null) continue;
+                for (BlockPos pos : chunk.getBlockEntitiesPos()) {
+                    AABB box;
+                    BlockEntity be;
+                    if (eye.distanceToSqr((double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5) > limitSq || (be = chunk.getBlockEntity(pos)) == null || !this.shouldShow(be) || (box = this.boxFor(mc, be, pos)) == null) continue;
+                    if (this.isOpened(be, pos)) {
+                        this.openedOnce.add(pos);
+                    }
+                    this.boxes.put(pos, box);
+                    this.collectClip(box, pos);
+                }
             }
-        });
+        }
+    }
+
+    private void hRender2D(GuiGraphics graphics, float partialTick) {
+        if (this.renderCount == 0) {
+            return;
+        }
+        try {
+            this.drawAll(graphics);
+        }
+        catch (Throwable throwable) {
+            // empty catch block
+        }
+    }
+
+    private boolean shouldShow(BlockEntity be) {
+        BlockEntityType type = be.getType();
+        if (type == BlockEntityType.CHEST) {
+            return (Boolean)this.chests.get();
+        }
+        if (type == BlockEntityType.ENDER_CHEST) {
+            return (Boolean)this.enderChests.get();
+        }
+        if (type == BlockEntityType.BARREL) {
+            return (Boolean)this.barrels.get();
+        }
+        if (type == BlockEntityType.SHULKER_BOX) {
+            return (Boolean)this.shulkers.get();
+        }
+        if (type == BlockEntityType.HOPPER) {
+            return (Boolean)this.hoppers.get();
+        }
+        if (type == BlockEntityType.DROPPER) {
+            return (Boolean)this.droppers.get();
+        }
+        if (type == BlockEntityType.DISPENSER) {
+            return (Boolean)this.dispensers.get();
+        }
+        if (type == BlockEntityType.FURNACE || type == BlockEntityType.BLAST_FURNACE || type == BlockEntityType.SMOKER) {
+            return (Boolean)this.furnaces.get();
+        }
+        if (type == BlockEntityType.BREWING_STAND) {
+            return (Boolean)this.brewingStands.get();
+        }
+        if (type == BlockEntityType.LECTERN) {
+            return (Boolean)this.lecterns.get();
+        }
+        return false;
+    }
+
+    private void drawAll(GuiGraphics graphics) {
         float a = ((Float)this.alpha.get()).floatValue();
         int alpha = Mth.clamp((int)Math.round(a * 255.0f), (int)1, (int)255);
         Color closedColor = new Color(UNOPENED_RGB[0], UNOPENED_RGB[1], UNOPENED_RGB[2], alpha);
@@ -136,18 +202,10 @@ extends Module {
         Minecraft mc = Minecraft.getInstance();
         float screenW = mc.getWindow().getGuiScaledWidth();
         float screenH = mc.getWindow().getGuiScaledHeight();
-        Tesselator tess = Tesselator.getInstance();
-        try {
-            tess.end();
-        }
-        catch (Throwable throwable) {
-            // empty catch block
-        }
-        BufferBuilder builder = tess.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         for (int ci = 0; ci < this.renderCount; ++ci) {
             ClipBox cb = this.renderList.get(ci);
             Color fill = this.openedOnce.contains(cb.pos) ? openedColor : closedColor;
+            int rgb = fill.getRGB();
             for (int[] face : BOX_FACES) {
                 int count = this.clipFaceNear(cb.points, face);
                 if (count < 3) continue;
@@ -155,13 +213,9 @@ extends Module {
                     W2SUtil.clipToScreen(this.nearPoly[i], this.screenPoly[i]);
                 }
                 if ((count = this.clipPolygonToScreen(this.screenPoly, count, screenW, screenH)) < 3) continue;
-                this.fillPolygonAA(builder, matrix4f, this.clipPolyA, count, fill);
+                this.fillPolygon(graphics, this.clipPolyA, count, rgb);
             }
         }
-        BufferUploader.drawWithShader((BufferBuilder.RenderedBuffer)builder.end());
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
     }
 
     private boolean isOpened(BlockEntity be, BlockPos pos) {
@@ -180,42 +234,27 @@ extends Module {
         }
     }
 
-    private int clipFaceNear(Vector4f[] clipPoints, int[] face) {
-        int out = 0;
-        int size = face.length;
-        for (int i = 0; i < size; ++i) {
-            boolean nextInside;
-            Vector4f cur = clipPoints[face[i]];
-            Vector4f next = clipPoints[face[(i + 1) % size]];
-            boolean curInside = cur.w > 0.02f;
-            boolean bl = nextInside = next.w > 0.02f;
-            if (curInside) {
-                this.nearPoly[out++].set((Vector4fc)cur);
-            }
-            if (curInside == nextInside) continue;
-            float t = (0.02f - cur.w) / (next.w - cur.w);
-            this.nearPoly[out++].set(cur.x + (next.x - cur.x) * t, cur.y + (next.y - cur.y) * t, cur.z + (next.z - cur.z) * t, 0.02f);
+    private static void fillSpan(GuiGraphics graphics, int y, float x0, float x1, int color) {
+        float rightCover;
+        float leftCover;
+        if (graphics == null || x1 <= x0) {
+            return;
         }
-        return out;
-    }
-
-    private void fillPolygonAA(BufferBuilder builder, Matrix4f matrix4f, Vector2f[] points, int count, Color color) {
-        int r = color.getRed();
-        int g = color.getGreen();
-        int b = color.getBlue();
-        int samples = AA_OFFSETS.length;
-        int a = Math.max(1, Math.round((float)color.getAlpha() / (float)samples));
-        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
-        float unit = guiScale > 0.0 ? (float)(1.0 / guiScale) : 1.0f;
-        for (float[] offset : AA_OFFSETS) {
-            float ox = offset[0] * unit;
-            float oy = offset[1] * unit;
-            for (int i = 1; i < count - 1; ++i) {
-                builder.vertex(matrix4f, points[0].x + ox, points[0].y + oy, 0.0f).color(r, g, b, a).endVertex();
-                builder.vertex(matrix4f, points[i].x + ox, points[i].y + oy, 0.0f).color(r, g, b, a).endVertex();
-                builder.vertex(matrix4f, points[i + 1].x + ox, points[i + 1].y + oy, 0.0f).color(r, g, b, a).endVertex();
-                builder.vertex(matrix4f, points[i + 1].x + ox, points[i + 1].y + oy, 0.0f).color(r, g, b, a).endVertex();
-            }
+        if (color >>> 24 == 0) {
+            return;
+        }
+        float left = Math.min(x0, x1);
+        float right = Math.max(x0, x1);
+        int coreLeft = (int)Math.ceil(left);
+        int coreRight = (int)Math.floor(right);
+        if (coreRight > coreLeft) {
+            graphics.fill(coreLeft, y, coreRight, y + 1, color);
+        }
+        if ((leftCover = Math.min(1.0f, Math.max(0.0f, (float)coreLeft - left))) > 0.0f) {
+            graphics.fill(coreLeft - 1, y, coreLeft, y + 1, ChestespModule.multiplyAlpha(color, leftCover));
+        }
+        if ((rightCover = Math.min(1.0f, Math.max(0.0f, right - (float)coreRight))) > 0.0f) {
+            graphics.fill(coreRight, y, coreRight + 1, y + 1, ChestespModule.multiplyAlpha(color, rightCover));
         }
     }
 
@@ -226,8 +265,8 @@ extends Module {
         int out = 0;
         for (int i = 0; i < count; ++i) {
             float denom;
-            boolean nextIn = false; // initialised: assignment path not guaranteed
-            boolean curIn = false; // initialised: assignment path not guaranteed
+            boolean nextIn;
+            boolean curIn;
             float nextVal;
             Vector2f cur = src[i];
             Vector2f next = src[(i + 1) % count];
@@ -245,8 +284,20 @@ extends Module {
         return out;
     }
 
-    private AABB boxFor(Minecraft mc, BlockEntity be, BlockPos pos) {
-        return new AABB(pos);
+    private static int multiplyAlpha(int color, float factor) {
+        if (factor >= 1.0f) {
+            return color;
+        }
+        if (factor <= 0.0f) {
+            return color & 0xFFFFFF;
+        }
+        int alpha = (int)((float)(color >>> 24 & 0xFF) * factor);
+        return alpha << 24 | color & 0xFFFFFF;
+    }
+
+    private void hWorldChange() {
+        this.boxes.clear();
+        this.renderCount = 0;
     }
 
     private void collectClip(AABB aabb, BlockPos pos) {
@@ -301,68 +352,23 @@ extends Module {
         ++this.renderCount;
     }
 
-    private boolean shouldShow(BlockEntity be) {
-        BlockEntityType type = be.getType();
-        if (type == BlockEntityType.CHEST) {
-            return (Boolean)this.chests.get();
-        }
-        if (type == BlockEntityType.ENDER_CHEST) {
-            return (Boolean)this.enderChests.get();
-        }
-        if (type == BlockEntityType.BARREL) {
-            return (Boolean)this.barrels.get();
-        }
-        if (type == BlockEntityType.SHULKER_BOX) {
-            return (Boolean)this.shulkers.get();
-        }
-        if (type == BlockEntityType.HOPPER) {
-            return (Boolean)this.hoppers.get();
-        }
-        if (type == BlockEntityType.DROPPER) {
-            return (Boolean)this.droppers.get();
-        }
-        if (type == BlockEntityType.DISPENSER) {
-            return (Boolean)this.dispensers.get();
-        }
-        if (type == BlockEntityType.FURNACE || type == BlockEntityType.BLAST_FURNACE || type == BlockEntityType.SMOKER) {
-            return (Boolean)this.furnaces.get();
-        }
-        if (type == BlockEntityType.BREWING_STAND) {
-            return (Boolean)this.brewingStands.get();
-        }
-        if (type == BlockEntityType.LECTERN) {
-            return (Boolean)this.lecterns.get();
-        }
-        return false;
-    }
-
-    private static float[][] buildAaOffsets() {
-        int rings = 4;
-        int perRing = 6;
-        float[][] out = new float[rings * perRing][2];
-        int idx = 0;
-        for (int ring = 0; ring < rings; ++ring) {
-            double radius = ((double)ring + 0.5) / (double)rings * 0.5;
-            for (int i = 0; i < perRing; ++i) {
-                double angle = Math.PI * 2 / (double)perRing * (double)i + (double)ring * 0.7;
-                out[idx][0] = (float)(Math.cos(angle) * radius);
-                out[idx][1] = (float)(Math.sin(angle) * radius);
-                ++idx;
+    private int clipFaceNear(Vector4f[] clipPoints, int[] face) {
+        int out = 0;
+        int size = face.length;
+        for (int i = 0; i < size; ++i) {
+            boolean nextInside;
+            Vector4f cur = clipPoints[face[i]];
+            Vector4f next = clipPoints[face[(i + 1) % size]];
+            boolean curInside = cur.w > 0.02f;
+            boolean bl = nextInside = next.w > 0.02f;
+            if (curInside) {
+                this.nearPoly[out++].set((Vector4fc)cur);
             }
+            if (curInside == nextInside) continue;
+            float t = (0.02f - cur.w) / (next.w - cur.w);
+            this.nearPoly[out++].set(cur.x + (next.x - cur.x) * t, cur.y + (next.y - cur.y) * t, cur.z + (next.z - cur.z) * t, 0.02f);
         }
         return out;
-    }
-
-    @Override
-    public void onDisable() {
-        this.boxes.clear();
-        this.renderCount = 0;
-    }
-
-    @Override
-    public void onEnable() {
-        this.boxes.clear();
-        this.renderCount = 0;
     }
 
     private int clipPolygonToScreen(Vector2f[] src, int count, float screenW, float screenH) {
@@ -376,58 +382,45 @@ extends Module {
         return n;
     }
 
-    @Override
-    public void onWorldChange() {
-        this.boxes.clear();
-        this.renderCount = 0;
-    }
-
-    @Override
-    public void onRender3D() {
-        Minecraft mc = Minecraft.getInstance();
-        this.boxes.clear();
-        this.renderCount = 0;
-        if (mc.level == null || mc.player == null) {
+    private void fillPolygon(GuiGraphics graphics, Vector2f[] points, int count, int color) {
+        if (count < 3 || color >>> 24 == 0) {
             return;
         }
-        W2SUtil.updateMatrices();
-        int limit = (Integer)this.range.get();
-        double limitSq = (double)limit * (double)limit;
-        Vec3 eye = mc.player.getEyePosition();
-        int cx = (int)Math.floor(eye.x);
-        int cy = (int)Math.floor(eye.y);
-        int cz = (int)Math.floor(eye.z);
-        int chunkRadius = (limit >> 4) + 1;
-        int pcx = cx >> 4;
-        int pcz = cz >> 4;
-        for (int chx = pcx - chunkRadius; chx <= pcx + chunkRadius; ++chx) {
-            for (int chz = pcz - chunkRadius; chz <= pcz + chunkRadius; ++chz) {
-                LevelChunk chunk = mc.level.getChunkSource().getChunk(chx, chz, false);
-                if (chunk == null) continue;
-                for (BlockPos pos : chunk.getBlockEntitiesPos()) {
-                    AABB box;
-                    BlockEntity be;
-                    if (eye.distanceToSqr((double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5) > limitSq || (be = chunk.getBlockEntity(pos)) == null || !this.shouldShow(be) || (box = this.boxFor(mc, be, pos)) == null) continue;
-                    if (this.isOpened(be, pos)) {
-                        this.openedOnce.add(pos);
-                    }
-                    this.boxes.put(pos, box);
-                    this.collectClip(box, pos);
-                }
+        float minY = Float.MAX_VALUE;
+        float maxY = -3.4028235E38f;
+        for (int i = 0; i < count; ++i) {
+            minY = Math.min(minY, points[i].y);
+            maxY = Math.max(maxY, points[i].y);
+        }
+        int yStart = (int)Math.floor(minY);
+        int yEnd = (int)Math.ceil(maxY);
+        float[] hits = new float[count];
+        for (int y = yStart; y < yEnd; ++y) {
+            int i;
+            float sample = (float)y + 0.5f;
+            int hitCount = 0;
+            for (i = 0; i < count; ++i) {
+                boolean crosses;
+                Vector2f p0 = points[i];
+                Vector2f p1 = points[(i + 1) % count];
+                boolean bl = crosses = p0.y <= sample && p1.y > sample || p1.y <= sample && p0.y > sample;
+                if (!crosses) continue;
+                float t = (sample - p0.y) / (p1.y - p0.y);
+                hits[hitCount++] = p0.x + (p1.x - p0.x) * t;
             }
-        }
-    }
-
-    @Override
-    public void onRender2D(GuiGraphics graphics, float partialTick) {
-        if (this.renderCount == 0) {
-            return;
-        }
-        try {
-            this.drawAll(graphics);
-        }
-        catch (Throwable throwable) {
-            // empty catch block
+            for (i = 1; i < hitCount; ++i) {
+                float value = hits[i];
+                int j;
+                for (j = i - 1; j >= 0 && hits[j] > value; --j) {
+                    hits[j + 1] = hits[j];
+                }
+                hits[j + 1] = value;
+            }
+            i = 0;
+            while (i + 1 < hitCount) {
+                ChestespModule.fillSpan(graphics, y, hits[i], hits[i + 1], color);
+                i += 2;
+            }
         }
     }
 

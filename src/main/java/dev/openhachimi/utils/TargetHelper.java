@@ -1,8 +1,9 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils;
 
+import dev.openhachimi.utils.ThrowableData;
 import java.awt.Color;
 import java.util.Set;
 import net.minecraft.world.entity.Entity;
@@ -22,17 +23,17 @@ implements ThrowableData {
     }
 
     @Override
-    public Color getColor(Entity entity) {
-        return this.color;
-    }
-
-    @Override
     public boolean isTargetEntity(Entity entity) {
         for (Class<? extends Entity> clazz : this.entityClass) {
             if (!clazz.isInstance(entity)) continue;
             return true;
         }
         return false;
+    }
+
+    @Override
+    public Color getColor(Entity entity) {
+        return this.color;
     }
 }
 

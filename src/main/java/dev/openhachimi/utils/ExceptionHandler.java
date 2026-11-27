@@ -1,17 +1,14 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils;
 
 import java.io.File;
 
-public final class InstallHelper {
+public final class ExceptionHandler {
     private static volatile boolean installed = false;
 
-    public static void configure(File gameDir) {
-    }
-
-    private InstallHelper() {
+    private ExceptionHandler() {
     }
 
     public static void line(String text) {
@@ -36,6 +33,9 @@ public final class InstallHelper {
     }
 
     public static void swallow(Throwable e) {
+    }
+
+    public static void configure(File gameDir) {
     }
 }
 

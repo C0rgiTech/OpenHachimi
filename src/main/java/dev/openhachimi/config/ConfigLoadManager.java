@@ -1,16 +1,17 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.config;
 
+import dev.openhachimi.config.ConfigManager;
 
 public class ConfigLoadManager {
-    private static final byte[] S_5C13D641 = new byte[]{38, 39, 36, 35, 55, 46, 54};  // XOR0x42 "default"
+    public static final String DEFAULT_PROFILE;
     private static ConfigLoadManager instance;
     private String currentConfig = "default";
 
     public ConfigLoadManager() {
-        new dev.openhachimi.config.ConfigManager(this.currentConfig).load();
+        new ConfigManager(this.currentConfig).load();
     }
 
     public static ConfigLoadManager getInstance() {
@@ -26,22 +27,22 @@ public class ConfigLoadManager {
         }
     }
 
-    public void saveConfig(String name) {
-        this.currentConfig = name;
-        new dev.openhachimi.config.ConfigManager(this.currentConfig).save();
-    }
-
-    public void saveConfig() {
-        new dev.openhachimi.config.ConfigManager(this.currentConfig).save();
-    }
-
     public void loadConfig(String name) {
         this.currentConfig = name;
-        new dev.openhachimi.config.ConfigManager(this.currentConfig).load();
+        new ConfigManager(this.currentConfig).load();
     }
 
     public void loadConfig() {
-        new dev.openhachimi.config.ConfigManager(this.currentConfig).load();
+        new ConfigManager(this.currentConfig).load();
+    }
+
+    public void saveConfig(String name) {
+        this.currentConfig = name;
+        new ConfigManager(this.currentConfig).save();
+    }
+
+    public void saveConfig() {
+        new ConfigManager(this.currentConfig).save();
     }
 
     public String getCurrentConfig() {

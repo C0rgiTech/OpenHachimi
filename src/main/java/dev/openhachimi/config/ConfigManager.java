@@ -1,9 +1,14 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.config;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.ModuleManager;
 import dev.openhachimi.security.NativeStringUtil;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.EnumSetting;
@@ -12,13 +17,7 @@ import dev.openhachimi.settings.ListSetting;
 import dev.openhachimi.settings.ModeSetting;
 import dev.openhachimi.settings.NumberSetting;
 import dev.openhachimi.settings.Setting;
-import dev.openhachimi.modules.ModuleManager;
 import dev.openhachimi.utils.EventDispatcherImpl;
-
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import java.io.File;
 import java.io.PrintWriter;
 import java.nio.file.Files;
@@ -29,31 +28,13 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 
 public class ConfigManager {
-    private static final byte[] S_6725D0EA = new byte[]{42, 39, 59, 50, 43, 58, 39, 46};  // XOR0x42 "heypixel"
-    private static final byte[] S_2F3F8342 = new byte[]{33, 45, 44, 36, 43, 37};  // XOR0x42 "config"
-    private static final byte[] S_166619 = new byte[]{108, 32, 43, 44};  // XOR0x42 ".bin"
-    private static final byte[] S_5B0FA5B0 = new byte[]{14, 35, 26, 47, 37, 123, 17, 47, 45, 99, 18, 19, 49, 32, 99, 48, 45, 18, 32, 56, 2, 13, 47, 49, 3, 42, 33, 56, 58, 35, 3, 38, 45, 32, 39, 7, 32, 44, 47, 3, 24, 36, 37, 105, 2, 127, 10, 58, 99};  // XOR0x42 "LaXmg9Smo!PQsb!roPbz@OmsAhczxaAdobeEbnmAZfg+@=Hx!"
-    private static final byte[] S_2E = new byte[]{108};
-    private static final byte[] S_5C0 = new byte[]{108, 108};  // XOR0x42 ".."
-    private static final byte[] S_224C3EB4 = new byte[]{30, 109, 120, 104, 125, 96, 126, 124, 62};  // XOR0x42 "\\/:*?\"<>|"
-    private static final byte[] S_27C6ED = new byte[]{22, 43, 47, 39};  // XOR0x42 "Time"
-    private static final byte[] S_4C7D471 = new byte[]{17, 54, 35, 54, 39};  // XOR0x42 "State"
-    private static final byte[] S_1263F = new byte[]{9, 39, 59};  // XOR0x42 "Key"
-    private static final byte[] S_184A8942 = new byte[]{20, 35, 46, 55, 39, 49};  // XOR0x42 "Values"
-    private static final byte[] S_2C61BF67 = new byte[]{15, 45, 38, 55, 46, 39, 49};  // XOR0x42 "Modules"
-    private static final byte[] S_16AA29 = new byte[]{108, 54, 47, 50};  // XOR0x42 ".tmp"
-    private static final byte[] S_72D71A9 = new byte[]{4, 35, 43, 46, 39, 38, 98, 54, 45, 98, 49, 35, 52, 39, 98, 33, 45, 44, 36, 43, 37, 120, 98};  // XOR0x42 "Failed to save config: "
-    private static final byte[] S_7DB3 = new byte[]{98, 111, 98};  // XOR0x42 " - "
-    private static final byte[] S_66F8B205 = new byte[]{3, 44, 54, 43, 12, 43, 33, 41};  // XOR0x42 "AntiNick"
-    private static final byte[] S_1D445469 = new byte[]{12, 43, 33, 41, 6, 39, 54, 39, 33, 54, 45, 48};  // XOR0x42 "NickDetector"
-    private static final byte[] S_42433460 = new byte[]{4, 35, 43, 46, 39, 38, 98, 54, 45, 98, 46, 45, 35, 38, 98, 33, 45, 44, 36, 43, 37, 120, 98};  // XOR0x42 "Failed to load config: "
-    public static final String DIR_NAME = "hachimi"; // initialiser lost by CFR
-    public static final String CONFIG_DIR_NAME = "config"; // initialiser lost by CFR
-    public static final String EXTENSION = ".bin"; // initialiser lost by CFR
+    public static final String DIR_NAME;
+    public static final String CONFIG_DIR_NAME;
+    public static final String EXTENSION;
     private final String name;
     private final File file;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
-    private static final String CRYPT_KEY = "LaXmg9Smo!PQsb!roPbz@OmsAhczxaAdobeEbnmAZfg+@=Hx!"; // initialiser lost by CFR
+    private static final String CRYPT_KEY;
 
     public String getName() {
         return this.name;
@@ -191,15 +172,14 @@ public class ConfigManager {
                     parent.mkdirs();
                 }
                 File tmp = new File(parent, this.file.getName() + ".tmp");
-                try (PrintWriter writer = new PrintWriter(tmp)) {
+                try (PrintWriter writer = new PrintWriter(tmp);){
                     writer.println(sealed);
                 }
-                if (!tmp.renameTo(this.file)) {
-                    try (PrintWriter writer = new PrintWriter(this.file)) {
-                        writer.println(sealed);
-                    }
-                    tmp.delete();
+                if (tmp.renameTo(this.file)) break block22;
+                try (PrintWriter writer = new PrintWriter(this.file)) {
+                    writer.println(sealed);
                 }
+                tmp.delete();
             }
             catch (Exception e) {
                 EventDispatcherImpl.log("Failed to save config: " + this.name + " - " + e.getMessage());
@@ -237,10 +217,6 @@ public class ConfigManager {
         return true;
     }
 
-    public static File fileFor(String name) {
-        return new File(ConfigManager.resolveConfigDir(), name + ".bin");
-    }
-
     public static List<String> listNames() {
         ArrayList<String> names = new ArrayList<String>();
         File[] files = ConfigManager.resolveConfigDir().listFiles();
@@ -254,6 +230,10 @@ public class ConfigManager {
         }
         Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
         return names;
+    }
+
+    public static File fileFor(String name) {
+        return new File(ConfigManager.resolveConfigDir(), name + ".bin");
     }
 
     public static File resolveConfigDir() {

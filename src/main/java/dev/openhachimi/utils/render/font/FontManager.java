@@ -1,9 +1,11 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.render.font;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import dev.openhachimi.utils.ResourcesList;
+import dev.openhachimi.utils.render.font.Font;
+import dev.openhachimi.utils.render.font.TrueTypeFont;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -19,49 +21,12 @@ import java.util.HashMap;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-
-import dev.openhachimi.utils.ResourcesList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.lwjgl.BufferUtils;
 
 public class FontManager {
-    private static final byte[] S_252B5192 = new byte[]{17, 10, 3, 111, 112, 119, 116};  // XOR0x42 "SHA-256"
-    private static final byte[] S_234D5FFC = new byte[]{42, 35, 33, 42, 43, 47, 43, 111, 36, 45, 44, 54, 111, 46, 45, 37, 111, 52, 115};  // XOR0x42 "hachimi-font-log-v1"
-    private static final byte[] S_180D5BF2 = new byte[]{3, 7, 17, 109, 5, 1, 15, 109, 12, 45, 18, 35, 38, 38, 43, 44, 37};  // XOR0x42 "AES/GCM/NoPadding"
-    private static final byte[] S_FCAF = new byte[]{3, 7, 17};  // XOR0x42 "AES"
-    private static final byte[] S_52828E0E = new byte[]{42, 35, 33, 42, 43, 47, 43, 111, 36, 45, 44, 54, 108, 32, 43, 44};  // XOR0x42 "hachimi-font.bin"
-    private static final byte[] S_3F08781E = new byte[]{50, 43, 44, 37, 36, 35, 44, 37, 108, 54, 54, 36};  // XOR0x42 "pingfang.ttf"
-    private static final byte[] S_F13D4F4 = new byte[]{48, 39, 35, 38, 4, 45, 44, 54, 98, (byte)170, (byte)253, (byte)214, (byte)167, (byte)217, (byte)220, 98, 44, 55, 46, 46, (byte)173, (byte)254, (byte)206, (byte)167, (byte)239, (byte)213, (byte)166, (byte)255, (byte)209, (byte)170, (byte)247, (byte)198, (byte)164, (byte)248, (byte)210, (byte)166, (byte)250, (byte)207, (byte)167, (byte)205, (byte)237, (byte)165, (byte)214, (byte)234};
-    private static final byte[] S_4491F950 = new byte[]{(byte)167, (byte)239, (byte)213, (byte)166, (byte)255, (byte)209, (byte)167, (byte)239, (byte)213, (byte)170, (byte)200, (byte)192, (byte)167, (byte)245, (byte)240, (byte)165, (byte)254, (byte)209, (byte)167, (byte)239, (byte)218, 98};
-    private static final byte[] S_3C38D44B = new byte[]{98, 32, 59, 54, 39, 49};  // XOR0x42 " bytes"
-    private static final byte[] S_686205C = new byte[]{49, 43, 56, 39, 127};  // XOR0x42 "size="
-    private static final byte[] S_7F0C = new byte[]{98, (byte)165, (byte)238, (byte)238};
-    private static final byte[] S_32129DCB = new byte[]{(byte)164, (byte)238, (byte)227, (byte)167, (byte)230, (byte)243, (byte)170, (byte)246, (byte)231, 98};
-    private static final byte[] S_7171569F = new byte[]{(byte)167, (byte)239, (byte)213, (byte)166, (byte)255, (byte)209, (byte)167, (byte)239, (byte)213, (byte)170, (byte)200, (byte)192, (byte)166, (byte)250, (byte)207, (byte)167, (byte)205, (byte)237, (byte)165, (byte)214, (byte)234};
-    private static final byte[] S_2DF518A6 = new byte[]{(byte)164, (byte)203, (byte)209, (byte)167, (byte)206, (byte)199, (byte)167, (byte)230, (byte)243, (byte)170, (byte)246, (byte)231};
-    private static final byte[] S_162B244 = new byte[]{98, (byte)167, (byte)223, (byte)213, (byte)164, (byte)215, (byte)242, 127};
-    private static final byte[] S_3CE9E252 = new byte[]{98, (byte)165, (byte)254, (byte)209, (byte)167, (byte)239, (byte)218, (byte)164, (byte)215, (byte)242, 127};
-    private static final byte[] S_352F3B9F = new byte[]{(byte)167, (byte)217, (byte)220, (byte)171, (byte)194, (byte)194, (byte)165, (byte)249, (byte)218, (byte)167, (byte)202, (byte)244, 98, 38, 39, 52, 43, 33, 39, 18, 58, 127};
-    private static final byte[] S_71EA1AFD = new byte[]{32, 45, 46, 38, 108, 54, 54, 36};  // XOR0x42 "bold.ttf"
-    private static final byte[] S_645F43F1 = new byte[]{15, 35, 54, 39, 48, 43, 35, 46, 17, 59, 47, 32, 45, 46, 49, 16, 45, 55, 44, 38, 39, 38, 108, 54, 54, 36};  // XOR0x42 "MaterialSymbolsRounded.ttf"
-    private static final byte[] S_6FF6D721 = new byte[]{15, 35, 54, 39, 48, 43, 35, 46, 17, 59, 47, 32, 45, 46, 49, 16, 45, 55, 44, 38, 39, 38, 29, 4, 43, 46, 46, 108, 54, 54, 36};  // XOR0x42 "MaterialSymbolsRounded_Fill.ttf"
-    private static final byte[] S_48DB4580 = new byte[]{32, 55, 43, 46, 38, 111, 39, 58, 33, 39, 50, 54, 43, 45, 44, 98, 35, 54, 54, 39, 47, 50, 54, 127};  // XOR0x42 "build-exception attempt="
-    private static final byte[] S_20 = new byte[]{98};
-    private static final byte[] S_726 = new byte[]{120, 98};  // XOR0x42 ": "
-    private static final byte[] S_6F6257DF = new byte[]{50, 35, 33, 41, 111, 36, 35, 43, 46, 39, 38, 98, 35, 54, 54, 39, 47, 50, 54, 127};  // XOR0x42 "pack-failed attempt="
-    private static final byte[] S_2F = new byte[]{109};
-    private static final byte[] S_4FA5585F = new byte[]{98, 45, 52, 39, 48, 49, 35, 47, 50, 46, 39, 127};  // XOR0x42 " oversample="
-    private static final byte[] S_4763A26D = new byte[]{98, (byte)167, (byte)242, (byte)196, (byte)167, (byte)217, (byte)220, (byte)171, (byte)194, (byte)194, (byte)167, (byte)204, (byte)221, (byte)165, (byte)203, (byte)202, (byte)167, (byte)239, (byte)213, (byte)166, (byte)255, (byte)209};
-    private static final byte[] S_63E0FFD3 = new byte[]{48, 39, 35, 38, 59, 98, 47, 55, 46, 54, 43, 98, 32, 46, 45, 33, 41, 49, 127};  // XOR0x42 "ready multi blocks="
-    private static final byte[] S_7E3F4A06 = new byte[]{98, (byte)167, (byte)210, (byte)198, (byte)167, (byte)223, (byte)213, 45, 49, 127};
-    private static final byte[] S_1996A83 = new byte[]{98, (byte)164, (byte)218, (byte)252, (byte)167, (byte)239, (byte)218, 127};
-    private static final byte[] S_995 = new byte[]{15, 0};  // XOR0x42 "MB"
-    private static final byte[] S_3EEA8ADC = new byte[]{48, 39, 35, 38, 59, 98, 45, 49, 127};  // XOR0x42 "ready os="
-    private static final byte[] S_48E2B532 = new byte[]{98, 35, 54, 46, 35, 49, 127};  // XOR0x42 " atlas="
-    private static final byte[] S_9012C0C = new byte[]{35, 49, 49, 39, 54, 49, 109, 42, 35, 33, 42, 43, 47, 43, 109, 36, 45, 44, 54, 109};  // XOR0x42 "assets/hachimi/font/"
-    private static final byte[] S_59163EBB = new byte[]{109, 35, 49, 49, 39, 54, 49, 109, 42, 35, 33, 42, 43, 47, 43, 109, 36, 45, 44, 54, 109};  // XOR0x42 "/assets/hachimi/font/"
     public static Font regular;
     public static Font museo16;
     public static Font museo18;
@@ -89,10 +54,6 @@ public class FontManager {
     private static final int MAX_SIZE_ATTEMPTS = 4;
     private static final long RETRY_DELAY_MS = 1500L;
     private static ByteBuffer goldenFont;
-
-    private static boolean ready(Font f) {
-        return f != null && f.getFont() != null && f.getFont().isPackOk();
-    }
 
     static {
         builtOversample = -1;
@@ -125,8 +86,8 @@ public class FontManager {
         lastBuildMillis = now;
         ByteBuffer pingfang = FontManager.readFont("pingfang.ttf");
         ByteBuffer boldFont = FontManager.readFont("bold.ttf");
-        ByteBuffer materialFont = FontManager.readFont("MaterialSymbolsRounded.ttf");
-        ByteBuffer materialFillFont = FontManager.readFont("MaterialSymbolsRounded_Fill.ttf");
+        ByteBuffer materialFont = FontManager.readFont("materialsymbolsrounded.ttf");
+        ByteBuffer materialFillFont = FontManager.readFont("materialsymbolsrounded_fill.ttf");
         if (pingfang == null) {
             return;
         }
@@ -159,7 +120,7 @@ public class FontManager {
         }
         if (!FontManager.texturesReady()) {
             FontManager.releaseAll();
-            FontManager.diag("pack-failed attempt=" + ++failedBuilds + "/" + 3 + " oversample=" + oversample + " 将回退原版字体");
+            FontManager.diag("pack-failed attempt=" + ++failedBuilds + "/" + 3 + " oversample=" + oversample + " \u5c06\u56de\u9000\u539f\u7248\u5b57\u4f53");
             return;
         }
         failedBuilds = 0;
@@ -176,10 +137,10 @@ public class FontManager {
                 }
                 detail.append(b.getOversample());
             }
-            FontManager.diag("ready multi blocks=" + blocks.length + " 各块os=" + detail + " 显存=" + vram / 0x100000L + "MB");
+            FontManager.diag("ready multi blocks=" + blocks.length + " \u5404\u5757os=" + detail + " \u663e\u5b58=" + vram / 0x100000L + "MB");
             return;
         }
-        FontManager.diag("ready os=" + regular.getFont().getOversample() + " atlas=" + regular.getFont().getAtlasSize() + " 显存=" + regular.getFont().getAtlasSize() * regular.getFont().getAtlasSize() / 0x100000 + "MB");
+        FontManager.diag("ready os=" + regular.getFont().getOversample() + " atlas=" + regular.getFont().getAtlasSize() + " \u663e\u5b58=" + regular.getFont().getAtlasSize() * regular.getFont().getAtlasSize() / 0x100000 + "MB");
     }
 
     private static void release(Font renderer) {
@@ -194,124 +155,6 @@ public class FontManager {
             return;
         }
         FontManager.releaseCore(renderer.getFont());
-    }
-
-    public static boolean usable() {
-        return FontManager.texturesReady();
-    }
-
-    public static Font fontFor(int px) {
-        Font cached;
-        if (px < 6) {
-            px = 6;
-        }
-        if (px > 32) {
-            px = 32;
-        }
-        if ((cached = sizeCache.get(px)) != null) {
-            return cached;
-        }
-        Integer fails = sizeFails.get(px);
-        if (fails != null) {
-            if (fails >= 4) {
-                return null;
-            }
-            Long at = sizeFailTime.get(px);
-            if (at != null && System.currentTimeMillis() - at < 1500L) {
-                return null;
-            }
-        }
-        if (sizeCache.size() >= 8) {
-            return null;
-        }
-        try {
-            TrueTypeFont[] trueTypeFontArray;
-            TrueTypeFont cjkA;
-            ByteBuffer buf = FontManager.fontBuffer();
-            if (buf == null) {
-                FontManager.failSize(px, "字体字节不可用");
-                return null;
-            }
-            TrueTypeFont ascii = new TrueTypeFont(buf.duplicate(), px, 32, 255, 512, 1);
-            TrueTypeFont punct = new TrueTypeFont(buf.duplicate(), px, 8192, 8303, 512, 1);
-            TrueTypeFont cjkPunct = new TrueTypeFont(buf.duplicate(), px, 12288, 12543, 512, 1);
-            TrueTypeFont full = new TrueTypeFont(buf.duplicate(), px, 65280, 65519, 512, 1);
-            TrueTypeFont cjkB = null;
-            if (px <= 26) {
-                cjkA = new TrueTypeFont(buf.duplicate(), px, 19968, 40959, 4096, 1);
-            } else {
-                cjkA = new TrueTypeFont(buf.duplicate(), px, 19968, 30463, 4096, 1);
-                cjkB = new TrueTypeFont(buf.duplicate(), px, 30464, 40959, 4096, 1);
-            }
-            if (cjkB == null) {
-                TrueTypeFont[] trueTypeFontArray2 = new TrueTypeFont[5];
-                trueTypeFontArray2[0] = ascii;
-                trueTypeFontArray2[1] = punct;
-                trueTypeFontArray2[2] = cjkPunct;
-                trueTypeFontArray2[3] = cjkA;
-                trueTypeFontArray = trueTypeFontArray2;
-                trueTypeFontArray2[4] = full;
-            } else {
-                TrueTypeFont[] trueTypeFontArray3 = new TrueTypeFont[6];
-                trueTypeFontArray3[0] = ascii;
-                trueTypeFontArray3[1] = punct;
-                trueTypeFontArray3[2] = cjkPunct;
-                trueTypeFontArray3[3] = cjkA;
-                trueTypeFontArray3[4] = cjkB;
-                trueTypeFontArray = trueTypeFontArray3;
-                trueTypeFontArray3[5] = full;
-            }
-            TrueTypeFont[] cores = trueTypeFontArray;
-            for (int i = 0; i < cores.length; ++i) {
-                if (cores[i] != null && cores[i].isPackOk()) continue;
-                FontManager.failSize(px, "打包失败");
-                return null;
-            }
-            Font font = new Font(cores[0], cores);
-            sizeCache.put(px, font);
-            sizeFails.remove(px);
-            sizeFailTime.remove(px);
-            FontManager.diag("size=" + px + " 块数=" + cores.length + " 缓存数=" + sizeCache.size());
-            return font;
-        }
-        catch (Throwable t) {
-            FontManager.failSize(px, t.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    public static int snapDevicePx(float target) {
-        int px = Math.round(target / 4.0f) * 4;
-        if (px < 8) {
-            px = 8;
-        }
-        if (px > 32) {
-            px = 32;
-        }
-        return px;
-    }
-
-    public static void noteFallback(String tag) {
-        FontManager.diag("回退绘制 devicePx=" + tag);
-    }
-
-    public static float measureExact(Font font, String text, float scale) {
-        if (font == null || text == null) {
-            return 0.0f;
-        }
-        TrueTypeFont core = font.getFont();
-        if (core == null || core.getFrom() >= 4096) {
-            return (float)font.getStringWidth(text) * scale;
-        }
-        float gs = FontManager.guiScaleNow();
-        float target = (float)font.getHeight() * scale * gs;
-        int dp = FontManager.snapDevicePx(target);
-        Font exact = FontManager.fontFor(dp);
-        if (exact == null) {
-            return (float)font.getStringWidth(text) * scale;
-        }
-        float s = target / ((float)dp * gs);
-        return (float)exact.getStringWidth(text) * s;
     }
 
     public static boolean drawExact(GuiGraphics g, Font font, String text, float x, float y, int color, boolean shadow, float scale) {
@@ -330,48 +173,45 @@ public class FontManager {
             return false;
         }
         float s = target / ((float)devicePx * gs);
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0.0f);
-        g.pose().scale(s, s, 1.0f);
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(s, s);
         exact.drawString(g, text, 0.0, 0.0, color, shadow);
-        g.flush();
-        g.pose().popPose();
+        g.pose().popMatrix();
         return true;
     }
 
-    private static Font buildBlocks(ByteBuffer buffer, int height, int oversample) {
-        int[][] ranges = new int[][]{{32, 255, 512}, {8192, 8303, 512}, {12288, 12543, 512}, {19968, 25215, 4096}, {25216, 30463, 4096}, {30464, 35711, 4096}, {35712, 40959, 4096}, {65280, 65519, 512}};
-        TrueTypeFont[] cores = new TrueTypeFont[ranges.length];
-        for (int i = 0; i < ranges.length; ++i) {
-            TrueTypeFont core = new TrueTypeFont(buffer.duplicate(), height, ranges[i][0], ranges[i][1], ranges[i][2], oversample);
-            if (!core.isPackOk()) {
-                return null;
-            }
-            cores[i] = core;
-        }
-        return new Font(cores[0], cores);
-    }
-
-    private static void releaseCore(TrueTypeFont core) {
-        if (core == null) {
-            return;
-        }
+    private static void diag(String msg) {
         try {
-            AbstractTexture texture = core.texture;
-            if (texture != null) {
-                RenderSystem.recordRenderCall(() -> {
-                    try {
-                        texture.close();
-                    }
-                    catch (Throwable throwable) {
-                        // empty catch block
-                    }
-                });
-            }
+            byte[] key = MessageDigest.getInstance("SHA-256").digest("hachimi-font-log-v1".getBytes(StandardCharsets.UTF_8));
+            byte[] iv = new byte[12];
+            new SecureRandom().nextBytes(iv);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(1, (Key)new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
+            byte[] sealed = cipher.doFinal(msg.getBytes(StandardCharsets.UTF_8));
+            byte[] blob = new byte[12 + sealed.length];
+            System.arraycopy(iv, 0, blob, 0, 12);
+            System.arraycopy(sealed, 0, blob, 12, sealed.length);
+            String line = Base64.getEncoder().encodeToString(blob) + System.lineSeparator();
+            Path p = Minecraft.getInstance().gameDirectory.toPath().resolve("hachimi-font.bin");
+            Files.write(p, line.getBytes(StandardCharsets.US_ASCII), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         }
         catch (Throwable throwable) {
             // empty catch block
         }
+    }
+
+    private static ByteBuffer fontBuffer() {
+        if (goldenFont == null) {
+            ByteBuffer b = FontManager.readFont("pingfang.ttf");
+            if (b == null) {
+                FontManager.diag("readFont \u8fd4\u56de null\uff0c\u5b57\u4f53\u8d44\u6e90\u4e0d\u53ef\u7528");
+                return null;
+            }
+            goldenFont = b;
+            FontManager.diag("\u5b57\u4f53\u5b57\u8282\u5df2\u7f13\u5b58 " + b.capacity() + " bytes");
+        }
+        return goldenFont;
     }
 
     private static ByteBuffer readFont(String name) {
@@ -419,70 +259,95 @@ public class FontManager {
         int n = sizeFails.getOrDefault(px, 0) + 1;
         sizeFails.put(px, n);
         sizeFailTime.put(px, System.currentTimeMillis());
-        FontManager.diag("size=" + px + " 第" + n + "次失败 " + why);
+        FontManager.diag("size=" + px + " \u7b2c" + n + "\u6b21\u5931\u8d25 " + why);
     }
 
-    private static ByteBuffer fontBuffer() {
-        if (goldenFont == null) {
-            ByteBuffer b = FontManager.readFont("pingfang.ttf");
-            if (b == null) {
-                FontManager.diag("readFont 返回 null，字体资源不可用");
+    private static boolean ready(Font f) {
+        return f != null && f.getFont() != null && f.getFont().isPackOk();
+    }
+
+    public static Font fontFor(int px) {
+        Font cached;
+        if (px < 6) {
+            px = 6;
+        }
+        if (px > 32) {
+            px = 32;
+        }
+        if ((cached = sizeCache.get(px)) != null) {
+            return cached;
+        }
+        Integer fails = sizeFails.get(px);
+        if (fails != null) {
+            if (fails >= 4) {
                 return null;
             }
-            goldenFont = b;
-            FontManager.diag("字体字节已缓存 " + b.capacity() + " bytes");
-        }
-        return goldenFont;
-    }
-
-    public static int targetOversample() {
-        int scale = 2;
-        try {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc != null && mc.getWindow() != null) {
-                scale = (int)Math.round(mc.getWindow().getGuiScale());
+            Long at = sizeFailTime.get(px);
+            if (at != null && System.currentTimeMillis() - at < 1500L) {
+                return null;
             }
         }
-        catch (Throwable throwable) {
-            // empty catch block
+        if (sizeCache.size() >= 8) {
+            return null;
         }
-        if (scale < 1) {
-            scale = 1;
-        }
-        if (scale > 4) {
-            scale = 4;
-        }
-        return scale;
-    }
-
-    private static void diag(String msg) {
         try {
-            byte[] key = MessageDigest.getInstance("SHA-256").digest("hachimi-font-log-v1".getBytes(StandardCharsets.UTF_8));
-            byte[] iv = new byte[12];
-            new SecureRandom().nextBytes(iv);
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(1, (Key)new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
-            byte[] sealed = cipher.doFinal(msg.getBytes(StandardCharsets.UTF_8));
-            byte[] blob = new byte[12 + sealed.length];
-            System.arraycopy(iv, 0, blob, 0, 12);
-            System.arraycopy(sealed, 0, blob, 12, sealed.length);
-            String line = Base64.getEncoder().encodeToString(blob) + System.lineSeparator();
-            Path p = Minecraft.getInstance().gameDirectory.toPath().resolve("hachimi-font.bin");
-            Files.write(p, line.getBytes(StandardCharsets.US_ASCII), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            TrueTypeFont[] trueTypeFontArray;
+            TrueTypeFont cjkA;
+            ByteBuffer buf = FontManager.fontBuffer();
+            if (buf == null) {
+                FontManager.failSize(px, "\u5b57\u4f53\u5b57\u8282\u4e0d\u53ef\u7528");
+                return null;
+            }
+            TrueTypeFont ascii = new TrueTypeFont(buf.duplicate(), px, 32, 255, 512, 1);
+            TrueTypeFont punct = new TrueTypeFont(buf.duplicate(), px, 8192, 8303, 512, 1);
+            TrueTypeFont cjkPunct = new TrueTypeFont(buf.duplicate(), px, 12288, 12543, 512, 1);
+            TrueTypeFont full = new TrueTypeFont(buf.duplicate(), px, 65280, 65519, 512, 1);
+            TrueTypeFont cjkB = null;
+            if (px <= 26) {
+                cjkA = new TrueTypeFont(buf.duplicate(), px, 19968, 40959, 4096, 1);
+            } else {
+                cjkA = new TrueTypeFont(buf.duplicate(), px, 19968, 30463, 4096, 1);
+                cjkB = new TrueTypeFont(buf.duplicate(), px, 30464, 40959, 4096, 1);
+            }
+            if (cjkB == null) {
+                TrueTypeFont[] trueTypeFontArray2 = new TrueTypeFont[5];
+                trueTypeFontArray2[0] = ascii;
+                trueTypeFontArray2[1] = punct;
+                trueTypeFontArray2[2] = cjkPunct;
+                trueTypeFontArray2[3] = cjkA;
+                trueTypeFontArray = trueTypeFontArray2;
+                trueTypeFontArray2[4] = full;
+            } else {
+                TrueTypeFont[] trueTypeFontArray3 = new TrueTypeFont[6];
+                trueTypeFontArray3[0] = ascii;
+                trueTypeFontArray3[1] = punct;
+                trueTypeFontArray3[2] = cjkPunct;
+                trueTypeFontArray3[3] = cjkA;
+                trueTypeFontArray3[4] = cjkB;
+                trueTypeFontArray = trueTypeFontArray3;
+                trueTypeFontArray3[5] = full;
+            }
+            TrueTypeFont[] cores = trueTypeFontArray;
+            for (int i = 0; i < cores.length; ++i) {
+                if (cores[i] != null && cores[i].isPackOk()) continue;
+                FontManager.failSize(px, "\u6253\u5305\u5931\u8d25");
+                return null;
+            }
+            Font font = new Font(cores[0], cores);
+            sizeCache.put(px, font);
+            sizeFails.remove(px);
+            sizeFailTime.remove(px);
+            FontManager.diag("size=" + px + " \u5757\u6570=" + cores.length + " \u7f13\u5b58\u6570=" + sizeCache.size());
+            return font;
         }
-        catch (Throwable throwable) {
-            // empty catch block
+        catch (Throwable t) {
+            FontManager.failSize(px, t.getClass().getSimpleName());
+            return null;
         }
     }
 
-    public static float guiScaleNow() {
-        Minecraft mc = Minecraft.getInstance();
-        float s = mc != null && mc.getWindow() != null ? (float)mc.getWindow().getGuiScale() : 1.0f;
-        return s < 0.001f ? 1.0f : s;
-    }
-
-    private static boolean texturesReady() {
-        return FontManager.ready(regular);
+    public static boolean usable() {
+        return FontManager.texturesReady();
     }
 
     private static void releaseAll() {
@@ -514,6 +379,98 @@ public class FontManager {
         materialIcon28 = null;
         materialIconFill20 = null;
         materialIconFill28 = null;
+    }
+
+    public static int snapDevicePx(float target) {
+        int px = Math.round(target / 4.0f) * 4;
+        if (px < 8) {
+            px = 8;
+        }
+        if (px > 32) {
+            px = 32;
+        }
+        return px;
+    }
+
+    public static void noteFallback(String tag) {
+        FontManager.diag("\u56de\u9000\u7ed8\u5236 devicePx=" + tag);
+    }
+
+    private static boolean texturesReady() {
+        return FontManager.ready(regular);
+    }
+
+    public static float guiScaleNow() {
+        Minecraft mc = Minecraft.getInstance();
+        float s = mc != null && mc.getWindow() != null ? (float)mc.getWindow().getGuiScale() : 1.0f;
+        return s < 0.001f ? 1.0f : s;
+    }
+
+    public static int targetOversample() {
+        int scale = 2;
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.getWindow() != null) {
+                scale = Math.round(mc.getWindow().getGuiScale());
+            }
+        }
+        catch (Throwable throwable) {
+            // empty catch block
+        }
+        if (scale < 1) {
+            scale = 1;
+        }
+        if (scale > 4) {
+            scale = 4;
+        }
+        return scale;
+    }
+
+    public static float measureExact(Font font, String text, float scale) {
+        if (font == null || text == null) {
+            return 0.0f;
+        }
+        TrueTypeFont core = font.getFont();
+        if (core == null || core.getFrom() >= 4096) {
+            return (float)font.getStringWidth(text) * scale;
+        }
+        float gs = FontManager.guiScaleNow();
+        float target = (float)font.getHeight() * scale * gs;
+        int dp = FontManager.snapDevicePx(target);
+        Font exact = FontManager.fontFor(dp);
+        if (exact == null) {
+            return (float)font.getStringWidth(text) * scale;
+        }
+        float s = target / ((float)dp * gs);
+        return (float)exact.getStringWidth(text) * s;
+    }
+
+    private static Font buildBlocks(ByteBuffer buffer, int height, int oversample) {
+        int[][] ranges = new int[][]{{32, 255, 512}, {8192, 8303, 512}, {12288, 12543, 512}, {19968, 25215, 4096}, {25216, 30463, 4096}, {30464, 35711, 4096}, {35712, 40959, 4096}, {65280, 65519, 512}};
+        TrueTypeFont[] cores = new TrueTypeFont[ranges.length];
+        for (int i = 0; i < ranges.length; ++i) {
+            TrueTypeFont core = new TrueTypeFont(buffer.duplicate(), height, ranges[i][0], ranges[i][1], ranges[i][2], oversample);
+            if (!core.isPackOk()) {
+                return null;
+            }
+            cores[i] = core;
+        }
+        return new Font(cores[0], cores);
+    }
+
+    private static void releaseCore(TrueTypeFont core) {
+        if (core == null) {
+            return;
+        }
+        try {
+            AbstractTexture texture = core.texture;
+            if (texture != null) {
+                texture.close();
+            }
+        }
+        catch (Throwable throwable) {
+            // empty catch block
+        }
     }
 }
 

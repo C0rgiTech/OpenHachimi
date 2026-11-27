@@ -1,18 +1,20 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.ModuleManager;
+import dev.openhachimi.render.ArrayListPanelRenderer;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ModeSetting;
 import dev.openhachimi.settings.NumberSetting;
-import dev.openhachimi.utils.render.shader.Shader;
-import dev.openhachimi.utils.render.font.Font;
-import dev.openhachimi.utils.render.shader.ShaderUtil;
+import dev.openhachimi.utils.render.RenderContext;
 import dev.openhachimi.utils.render.RenderUtil;
+import dev.openhachimi.utils.render.WorldRenderUtil;
+import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.utils.render.font.FontManager;
-
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -25,35 +27,6 @@ import net.minecraft.client.gui.GuiGraphics;
 
 public class ArraylistModule
 extends Module {
-    private static final byte[] S_227FE277 = new byte[]{3, 48, 48, 35, 59, 14, 43, 49, 54};  // XOR0x42 "ArrayList"
-    private static final byte[] S_56CAF42B = new byte[]{13, 36, 36, 49, 39, 54, 98, 26};  // XOR0x42 "Offset X"
-    private static final byte[] S_56CAF42C = new byte[]{13, 36, 36, 49, 39, 54, 98, 27};  // XOR0x42 "Offset Y"
-    private static final byte[] S_485E31D4 = new byte[]{17, 42, 45, 53, 98, 17, 55, 36, 36, 43, 58};  // XOR0x42 "Show Suffix"
-    private static final byte[] S_276A314E = new byte[]{0, 35, 33, 41, 37, 48, 45, 55, 44, 38};  // XOR0x42 "Background"
-    private static final byte[] S_21E9AD = new byte[]{5, 46, 45, 53};  // XOR0x42 "Glow"
-    private static final byte[] S_6B044802 = new byte[]{11, 47, 50, 45, 48, 54, 35, 44, 54};  // XOR0x42 "Important"
-    private static final byte[] S_275421 = new byte[]{17, 43, 56, 39};  // XOR0x42 "Size"
-    private static final byte[] S_4C82D91 = new byte[]{17, 54, 59, 46, 39};  // XOR0x42 "Style"
-    private static final byte[] S_1D403196 = new byte[]{16, 35, 43, 44, 32, 45, 53};  // XOR0x42 "Rainbow"
-    private static final byte[] S_78FAF0BE = new byte[]{1, 55, 48, 45, 48, 35};  // XOR0x42 "Curora"
-    private static final byte[] S_1446B6B6 = new byte[]{17, 55, 44, 49, 39, 54};  // XOR0x42 "Sunset"
-    private static final byte[] S_487C8DE = new byte[]{13, 33, 39, 35, 44};  // XOR0x42 "Ocean"
-    private static final byte[] S_72FA3ED0 = new byte[]{1, 45, 54, 54, 45, 44, 98, 1, 35, 44, 38, 59};  // XOR0x42 "Cotton Candy"
-    private static final byte[] S_313469E7 = new byte[]{14, 35, 52, 39, 44, 38, 39, 48};  // XOR0x42 "Lavender"
-    private static final byte[] S_496BA51 = new byte[]{18, 39, 35, 33, 42};  // XOR0x42 "Peach"
-    private static final byte[] S_249882 = new byte[]{15, 43, 44, 54};  // XOR0x42 "Mint"
-    private static final byte[] S_5A4E8E3B = new byte[]{1, 59, 32, 39, 48, 50, 55, 44, 41};  // XOR0x42 "Cyberpunk"
-    private static final byte[] S_3F3A789 = new byte[]{6, 48, 43, 36, 54};  // XOR0x42 "Drift"
-    private static final byte[] S_20 = new byte[]{98};
-    private static final byte[] S_E394DE1 = new byte[]{106, 25, 3, 111, 24, 31, 105, 107, 106, 25, 3, 111, 24, 31, 25, 35, 111, 56, 31, 107};  // XOR0x42 "([A-Z]+)([A-Z][a-z])"
-    private static final byte[] S_2121101 = new byte[]{102, 115, 98, 102, 112};  // XOR0x42 "$1 $2"
-    private static final byte[] S_18AA889A = new byte[]{106, 25, 35, 111, 56, 114, 111, 123, 31, 107, 106, 25, 3, 111, 24, 31, 107};  // XOR0x42 "([a-z0-9])([A-Z])"
-    private static final byte[] S_0 = new byte[0];
-    private static final byte[] S_118D7 = new byte[]{10, 23, 6};  // XOR0x42 "HUD"
-    private static final byte[] S_39E166B3 = new byte[]{1, 46, 43, 33, 41, 5, 23, 11};  // XOR0x42 "ClickGUI"
-    private static final byte[] S_4D085A9 = new byte[]{22, 42, 39, 47, 39};  // XOR0x42 "Theme"
-    private static final byte[] S_5FC31201 = new byte[]{9, 43, 46, 46, 3, 55, 48, 35};  // XOR0x42 "KillAura"
-    private static final byte[] S_58DB4BFE = new byte[]{3, 55, 54, 45, 0, 46, 45, 33, 41};  // XOR0x42 "AutoBlock"
     private static final float OPAI_FONT_SIZE = 9.08f;
     private static final float OPAI_ROW_HEIGHT = 12.0f;
     private static final float OPAI_LEFT_PAD = 3.0f;
@@ -62,12 +35,13 @@ extends Module {
     private static final float OPAI_EDGE_INSET = 0.5f;
     private static final float OPAI_TOP_INSET = 0.25f;
     private static final float OPAI_RADIUS = 5.0f;
+    private static final float OPAI_STAIR_SNAP = 3.0f;
     private static final int OPAI_BACKGROUND = -871362544;
     private static final int OPAI_TEXT = -1;
     private static final int OPAI_ACCENT = -4471809;
     private static final float OPAI_CORNER_RADIUS = 2.7f;
-    private static final float OPAI_GLOW_SIGMA = 2.0f;
-    private static final int OPAI_GLOW_ALPHA = 66;
+    private static final float OPAI_GLOW_SIGMA = 1.1f;
+    private static final int OPAI_GLOW_ALPHA = 44;
     private final NumberSetting offsetX = new NumberSetting("Offset X", 0.0f, -4000.0f, 4000.0f);
     private final NumberSetting offsetY = new NumberSetting("Offset Y", 0.0f, -4000.0f, 4000.0f);
     private final BooleanSetting showSuffix = new BooleanSetting("Show Suffix", true);
@@ -76,10 +50,13 @@ extends Module {
     private final BooleanSetting important = new BooleanSetting("Important", true);
     private final NumberSetting size = new NumberSetting("Size", 1.0f, 0.5f, 2.0f);
     private final ModeSetting theme = new ModeSetting("Style", new String[]{"Rainbow", "Curora", "Sunset", "Ocean", "Cotton Candy", "Lavender", "Peach", "Mint", "Cyberpunk", "Drift"}, "Drift");
+    private final NumberSetting stairSnap = new NumberSetting("Stair Snap", 3.0f, 0.0f, 24.0f);
+    private final BooleanSetting rightEdge = new BooleanSetting("Right Edge", true);
     private final Map<Module, Row> rowStates = new IdentityHashMap<Module, Row>();
 
     public ArraylistModule() {
         super("ArrayList", Category.RENDER);
+        this.subscribeRender2D(this::hRender2D);
         this.offsetX.setVisible(() -> false);
         this.offsetY.setVisible(() -> false);
         this.values.add(this.offsetX);
@@ -90,6 +67,8 @@ extends Module {
         this.values.add(this.important);
         this.values.add(this.size);
         this.values.add(this.theme);
+        this.values.add(this.stairSnap);
+        this.values.add(this.rightEdge);
     }
 
     private String displayName(Module module) {
@@ -109,7 +88,21 @@ extends Module {
         return name + " " + suffix.trim();
     }
 
+    private void hRender2D(GuiGraphics graphics, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getWindow() == null) {
+            return;
+        }
+        float scale = ((Float)this.size.get()).floatValue();
+        Font font = FontManager.regular;
+        float opaiFontScale = font == null ? 1.0f : 9.08f * scale / (float)font.getHeight();
+        List<Row> rows = this.updateRows(scale, opaiFontScale, true);
+        this.renderOpai(graphics, mc, rows, scale, opaiFontScale);
+    }
+
     private void renderOpai(GuiGraphics graphics, Minecraft mc, List<Row> rows, float scale, float fontScale) {
+        Row row;
+        int i;
         Font font = FontManager.regular;
         if (font == null) {
             return;
@@ -117,11 +110,11 @@ extends Module {
         float rowHeight = 12.0f * scale;
         float boxWidth = 0.0f;
         float boxHeight = 0.0f;
-        for (int i = 0; i < rows.size(); ++i) {
-            Row row = rows.get(i);
-            float progress = row.progress();
+        for (int i2 = 0; i2 < rows.size(); ++i2) {
+            Row row2 = rows.get(i2);
+            float progress = row2.progress();
             if (progress <= 0.01f) continue;
-            boxWidth = Math.max(boxWidth, row.opaiWidth);
+            boxWidth = Math.max(boxWidth, row2.opaiWidth);
             boxHeight += rowHeight * progress;
         }
         if (boxWidth <= 0.0f || boxHeight <= 0.0f) {
@@ -135,77 +128,66 @@ extends Module {
         float right = dragged[0] + boxWidth;
         float cursorY = dragged[1];
         ArrayList<Placed> placed = new ArrayList<Placed>();
-        for (int i = 0; i < rows.size(); ++i) {
-            Row row = rows.get(i);
+        float snapPx = ((Float)this.stairSnap.get()).floatValue() * scale;
+        float[] rowWidths = new float[rows.size()];
+        float prevWidth = -1.0f;
+        for (i = 0; i < rows.size(); ++i) {
+            boolean visible;
+            row = rows.get(i);
+            float w = row.opaiWidth;
+            boolean bl = visible = row.progress() > 0.01f;
+            if (visible && prevWidth > 0.0f && prevWidth - w <= snapPx) {
+                w = prevWidth;
+            }
+            rowWidths[i] = w;
+            if (!visible) continue;
+            prevWidth = w;
+        }
+        for (i = 0; i < rows.size(); ++i) {
+            row = rows.get(i);
             float progress = row.progress();
             if (progress <= 0.01f) continue;
+            float width = rowWidths[i];
             float nextWidth = 0.0f;
             for (int j = i + 1; j < rows.size(); ++j) {
                 if (rows.get(j).progress() <= 0.01f) continue;
-                nextWidth = rows.get((int)j).opaiWidth;
+                nextWidth = rowWidths[j];
                 break;
             }
-            float radius = Math.min(5.0f * scale, Math.max(0.0f, row.opaiWidth - nextWidth));
-            float slide = (row.opaiWidth + 8.0f * scale) * (1.0f - progress);
-            placed.add(new Placed(row, right - row.opaiWidth + slide, cursorY, row.opaiWidth, rowHeight, radius, progress));
+            float radius = Math.min(5.0f * scale, Math.max(0.0f, width - nextWidth));
+            float slide = (width + 8.0f * scale) * (1.0f - progress);
+            placed.add(new Placed(row, right - width + slide, cursorY, width, rowHeight, radius, progress));
             cursorY += rowHeight * progress;
         }
         if (placed.isEmpty()) {
             return;
         }
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        graphics.flush();
         if (!this.drawOpaiPanel(graphics, placed, scale)) {
             this.drawOpaiRowsFallback(graphics, placed, scale);
         }
         float textOffset = (rowHeight - (float)font.getHeight() * fontScale) / 2.0f;
-        for (int i = 0; i < placed.size(); ++i) {
-            Placed item = placed.get(i);
+        for (int i3 = 0; i3 < placed.size(); ++i3) {
+            Placed item = placed.get(i3);
             int alpha = Math.round(255.0f * item.progress) << 24;
             float textY = item.y + textOffset;
             float textX = item.x + 3.0f * scale;
             this.drawLabel(graphics, font, item.row.opaiName, alpha | 0xFFFFFF, textX, textY, fontScale);
             if (item.row.opaiSuffix.isEmpty()) continue;
             float suffixX = textX + (item.row.opaiNameWidth + item.row.opaiGap) * fontScale;
-            int suffixColor = alpha | this.colorForPosition(i, Math.max(1, placed.size() - 1)) & 0xFFFFFF;
+            int suffixColor = alpha | this.colorForPosition(i3, Math.max(1, placed.size() - 1)) & 0xFFFFFF;
             this.drawLabel(graphics, font, item.row.opaiSuffix, suffixColor, suffixX, textY, fontScale);
         }
-        graphics.flush();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
     }
 
     private void drawLabel(GuiGraphics graphics, Font font, String text, int color, float x, float y, float fontScale) {
         if (text == null || text.isEmpty()) {
             return;
         }
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0.0f);
-        graphics.pose().scale(fontScale, fontScale, 1.0f);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(fontScale, fontScale);
         font.drawString(graphics, text, 0.0, 0.0, color, false);
-        graphics.flush();
-        graphics.pose().popPose();
-    }
-
-    private boolean drawOpaiPanel(GuiGraphics graphics, List<Placed> placed, float scale) {
-        int count = placed.size();
-        if (count > 96) {
-            return false;
-        }
-        float[] rows = new float[count * 4];
-        for (int i = 0; i < count; ++i) {
-            Placed item = placed.get(i);
-            rows[i * 4] = item.x;
-            rows[i * 4 + 1] = item.y;
-            rows[i * 4 + 2] = item.x + item.width;
-            rows[i * 4 + 3] = item.y + item.height * item.progress;
-        }
-        int fill = (Boolean)this.background.get() != false ? -871362544 : 0x101010;
-        int shadow = (Boolean)this.glow.get() != false ? 0x42000000 : 0;
-        float sigma = 2.7f * scale / 1.86f;
-        return ShaderUtil.stairs(graphics.pose().last().pose(), rows, count, sigma, 2.0f * scale, fill, shadow, -4471809, 1.0f * scale);
+        graphics.pose().popMatrix();
     }
 
     private List<Row> updateRows(float scale, float fontScale, boolean opai) {
@@ -256,21 +238,44 @@ extends Module {
         return rows;
     }
 
-    private int colorForPosition(int rowIndex, int maxRowIndex) {
-        int speed = 5;
-        int offset = rowIndex * 77;
-        String themeName = (String)this.theme.get();
-        double position = (double)((System.currentTimeMillis() / (long)speed + (long)offset) % 1000L) / 1000.0;
-        return ArraylistModule.themeColor(themeName, position, 90.0f, 100.0f);
+    private static String spacedName(String name) {
+        return name.replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2").replaceAll("([a-z0-9])([A-Z])", "$1 $2");
+    }
+
+    private static float easeInPow3(double t) {
+        return (float)Math.pow(t, 3.0);
+    }
+
+    private String opaiSuffix(Module module) {
+        if (!((Boolean)this.showSuffix.get()).booleanValue()) {
+            return "";
+        }
+        String name = module.name;
+        if ("HUD".equals(name) || "ClickGUI".equals(name) || "Theme".equals(name)) {
+            return "";
+        }
+        if ("KillAura".equals(name)) {
+            for (int i = 0; i < module.values.size(); ++i) {
+                if (!(module.values.get(i) instanceof ModeSetting)) continue;
+                ModeSetting setting = (ModeSetting)module.values.get(i);
+                for (String mode : setting.getModes()) {
+                    if (!"AutoBlock".equals(mode)) continue;
+                    return ((String)setting.get()).trim();
+                }
+            }
+            return "";
+        }
+        for (int i = 0; i < module.values.size(); ++i) {
+            if (!(module.values.get(i) instanceof ModeSetting)) continue;
+            String value = (String)((ModeSetting)module.values.get(i)).get();
+            return value == null ? "" : value.trim();
+        }
+        return "";
     }
 
     private float pixelSnap() {
         double scale = Minecraft.getInstance().getWindow().getGuiScale();
         return scale <= 0.0 ? 1.0f : (float)(1.0 / scale);
-    }
-
-    private static String spacedName(String name) {
-        return name.replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2").replaceAll("([a-z0-9])([A-Z])", "$1 $2");
     }
 
     private static int themeColor(String name, double position, float saturation, float brightness) {
@@ -309,51 +314,39 @@ extends Module {
         return Color.getHSBColor(hue, sat, bri).getRGB();
     }
 
-    private static float easeOutSine(double t) {
-        return (float)Math.sin(t * Math.PI / 2.0);
-    }
-
     private static void drawRounded(GuiGraphics graphics, float x, float y, float width, float height, float topLeft, float topRight, float bottomRight, float bottomLeft, int color) {
         if (width < 0.5f || height < 0.5f) {
             return;
         }
-        graphics.flush();
-        Shader.corners(graphics.pose().last().pose(), x, y, width, height, topLeft, topRight, bottomRight, bottomLeft, color);
+        WorldRenderUtil.corners(RenderContext.matrix(), x, y, width, height, topLeft, topRight, bottomRight, bottomLeft, color);
     }
 
-    private static float easeOutPow3(double t) {
-        return (float)(1.0 - Math.pow(1.0 - t, 3.0));
+    private int colorForPosition(int rowIndex, int maxRowIndex) {
+        int speed = 5;
+        int offset = rowIndex * 77;
+        String themeName = (String)this.theme.get();
+        double position = (double)((System.currentTimeMillis() / (long)speed + (long)offset) % 1000L) / 1000.0;
+        return ArraylistModule.themeColor(themeName, position, 90.0f, 100.0f);
     }
 
-    private String opaiSuffix(Module module) {
-        if (!((Boolean)this.showSuffix.get()).booleanValue()) {
-            return "";
+    private boolean drawOpaiPanel(GuiGraphics graphics, List<Placed> placed, float scale) {
+        int count = placed.size();
+        if (count > 96) {
+            return false;
         }
-        String name = module.name;
-        if ("HUD".equals(name) || "ClickGUI".equals(name) || "Theme".equals(name)) {
-            return "";
+        float[] rows = new float[count * 4];
+        for (int i = 0; i < count; ++i) {
+            Placed item = placed.get(i);
+            rows[i * 4] = item.x;
+            rows[i * 4 + 1] = item.y;
+            rows[i * 4 + 2] = item.x + item.width;
+            rows[i * 4 + 3] = item.y + item.height * item.progress;
         }
-        if ("KillAura".equals(name)) {
-            for (int i = 0; i < module.values.size(); ++i) {
-                if (!(module.values.get(i) instanceof ModeSetting)) continue;
-                ModeSetting setting = (ModeSetting)module.values.get(i);
-                for (String mode : setting.getModes()) {
-                    if (!"AutoBlock".equals(mode)) continue;
-                    return ((String)setting.get()).trim();
-                }
-            }
-            return "";
-        }
-        for (int i = 0; i < module.values.size(); ++i) {
-            if (!(module.values.get(i) instanceof ModeSetting)) continue;
-            String value = (String)((ModeSetting)module.values.get(i)).get();
-            return value == null ? "" : value.trim();
-        }
-        return "";
-    }
-
-    private static float easeInPow3(double t) {
-        return (float)Math.pow(t, 3.0);
+        int fill = (Boolean)this.background.get() != false ? -871362544 : 0x101010;
+        int shadow = (Boolean)this.glow.get() != false ? 0x2C000000 : 0;
+        float sigma = 2.7f * scale / 1.86f;
+        int edgeColor = (Boolean)this.rightEdge.get() != false ? -4471809 : 0;
+        return ArrayListPanelRenderer.stairs(RenderContext.matrix(), rows, count, sigma, 1.1f * scale, fill, shadow, edgeColor, 1.0f * scale);
     }
 
     private void drawOpaiRowsFallback(GuiGraphics graphics, List<Placed> placed, float scale) {
@@ -361,12 +354,11 @@ extends Module {
         Placed item;
         int i;
         if (((Boolean)this.glow.get()).booleanValue()) {
-            graphics.flush();
             for (i = 0; i < placed.size(); ++i) {
                 item = placed.get(i);
-                alpha = Math.round(66.0f * item.progress) << 24;
+                alpha = Math.round(44.0f * item.progress) << 24;
                 if (alpha <= 0) continue;
-                Shader.glowCorners(graphics.pose().last().pose(), item.x, item.y, item.width, item.height, 0.0f, 0.0f, 0.0f, item.radius, 2.0f * scale, alpha);
+                WorldRenderUtil.glowCorners(RenderContext.matrix(), item.x, item.y, item.width, item.height, 0.0f, 0.0f, 0.0f, item.radius, 1.1f * scale, alpha);
             }
         }
         if (((Boolean)this.background.get()).booleanValue()) {
@@ -379,25 +371,20 @@ extends Module {
         for (i = 0; i < placed.size(); ++i) {
             item = placed.get(i);
             alpha = Math.round(255.0f * item.progress) << 24;
+            if (!((Boolean)this.rightEdge.get()).booleanValue()) continue;
             ArraylistModule.drawRounded(graphics, item.x + item.width - 1.0f * scale, item.y, 1.0f * scale, item.height, 0.0f, 0.0f, 0.0f, 0.0f, alpha | 0xBBC3FF);
         }
     }
 
-    @Override
-    public void onRender2D(GuiGraphics graphics, float partialTick) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.getWindow() == null) {
-            return;
-        }
-        float scale = ((Float)this.size.get()).floatValue();
-        Font font = FontManager.regular;
-        float opaiFontScale = font == null ? 1.0f : 9.08f * scale / (float)font.getHeight();
-        List<Row> rows = this.updateRows(scale, opaiFontScale, true);
-        this.renderOpai(graphics, mc, rows, scale, opaiFontScale);
+    private static float easeOutPow3(double t) {
+        return (float)(1.0 - Math.pow(1.0 - t, 3.0));
+    }
+
+    private static float easeOutSine(double t) {
+        return (float)Math.sin(t * Math.PI / 2.0);
     }
 
     private static final class Row {
-        private static final byte[] S_0 = new byte[0];
         final Module module;
         final Timer progress = new Timer();
         String name = "";
@@ -443,13 +430,13 @@ extends Module {
             this.opaiWidth = width;
         }
 
-        boolean isFinishedRemoving() {
-            return !this.targetVisible && this.progress() <= 0.01f && this.progress.done();
-        }
-
         void updateMetrics(String displayName, float textWidth, float rowWidth) {
             this.name = displayName;
             this.rowWidth = rowWidth;
+        }
+
+        boolean isFinishedRemoving() {
+            return !this.targetVisible && this.progress() <= 0.01f && this.progress.done();
         }
     }
 
@@ -474,16 +461,6 @@ extends Module {
     }
 
     private static final class ArrayListThemeColors {
-        private static final byte[] S_3A0799B6 = new byte[]{48, 35, 43, 44, 32, 45, 53};  // XOR0x42 "rainbow"
-        private static final byte[] S_2C2C5360 = new byte[]{35, 55, 48, 45, 48, 35};  // XOR0x42 "aurora"
-        private static final byte[] S_2F96049E = new byte[]{33, 55, 48, 45, 48, 35};  // XOR0x42 "curora"
-        private static final byte[] S_4AE1CA96 = new byte[]{49, 55, 44, 49, 39, 54};  // XOR0x42 "sunset"
-        private static final byte[] S_64AB8FE = new byte[]{45, 33, 39, 35, 44};  // XOR0x42 "ocean"
-        private static final byte[] S_6AF1DAD0 = new byte[]{33, 45, 54, 54, 45, 44, 98, 33, 35, 44, 38, 59};  // XOR0x42 "cotton candy"
-        private static final byte[] S_2D5A05C7 = new byte[]{46, 35, 52, 39, 44, 38, 39, 48};  // XOR0x42 "lavender"
-        private static final byte[] S_659AA71 = new byte[]{50, 39, 35, 33, 42};  // XOR0x42 "peach"
-        private static final byte[] S_332462 = new byte[]{47, 43, 44, 54};  // XOR0x42 "mint"
-        private static final byte[] S_62DC6E5B = new byte[]{33, 59, 32, 39, 48, 50, 55, 44, 41};  // XOR0x42 "cyberpunk"
         private static final float[][] DRIFT = new float[][]{{0.6f, 0.65f, 0.9f}, {0.65f, 0.55f, 0.95f}, {0.7f, 0.5f, 1.0f}, {0.75f, 0.55f, 0.95f}, {0.68f, 0.6f, 0.9f}, {0.6f, 0.65f, 0.9f}};
         private static final float[][] RAINBOW = new float[][]{{0.0f, 0.5f, 1.0f}, {0.17f, 0.5f, 1.0f}, {0.33f, 0.5f, 1.0f}, {0.5f, 0.5f, 1.0f}, {0.67f, 0.5f, 1.0f}, {0.83f, 0.5f, 1.0f}, {1.0f, 0.5f, 1.0f}};
         private static final float[][] AURORA = new float[][]{{0.45f, 0.7f, 1.0f}, {0.52f, 0.6f, 1.0f}, {0.72f, 0.55f, 0.95f}, {0.82f, 0.5f, 0.9f}, {0.9f, 0.55f, 0.95f}, {0.45f, 0.7f, 1.0f}};
@@ -545,6 +522,10 @@ extends Module {
         Timer() {
         }
 
+        boolean done() {
+            return (float)((double)System.currentTimeMillis() - (double)this.start) >= this.durationMs;
+        }
+
         float value() {
             return this.value;
         }
@@ -560,35 +541,13 @@ extends Module {
             this.value = (float)((double)this.from + ((double)this.to - (double)this.from) * this.easing.applyAsDouble(t));
         }
 
-        boolean done() {
-            return (float)((double)System.currentTimeMillis() - (double)this.start) >= this.durationMs;
-        }
-
         void setStart(long t) {
             this.start = t;
-        }
-
-        void setDuration(float ms) {
-            this.durationMs = Math.max(1.0f, ms);
-        }
-
-        void setTo(float v) {
-            this.to = v;
         }
 
         void setFrom(float v) {
             this.from = v;
             this.value = v;
-        }
-
-        void setEasing(DoubleUnaryOperator e) {
-            this.easing = e;
-        }
-
-        void setCurrent(float v) {
-            this.value = v;
-            this.from = v;
-            this.to = v;
         }
 
         void animate(float target, float durationSec, DoubleUnaryOperator easingFn) {
@@ -597,6 +556,24 @@ extends Module {
             this.durationMs = Math.max(1.0f, durationSec * 1000.0f);
             this.start = System.currentTimeMillis();
             this.easing = easingFn;
+        }
+
+        void setCurrent(float v) {
+            this.value = v;
+            this.from = v;
+            this.to = v;
+        }
+
+        void setEasing(DoubleUnaryOperator e) {
+            this.easing = e;
+        }
+
+        void setTo(float v) {
+            this.to = v;
+        }
+
+        void setDuration(float ms) {
+            this.durationMs = Math.max(1.0f, ms);
         }
     }
 }

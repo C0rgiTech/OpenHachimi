@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.render.targethuds;
 
@@ -7,23 +7,22 @@ import dev.openhachimi.hud.DraggedHUDManager;
 import dev.openhachimi.hud.RenderableHud;
 import dev.openhachimi.modules.AimassistModule;
 import dev.openhachimi.modules.KillauraModule;
+import dev.openhachimi.modules.ModuleManager;
 import dev.openhachimi.modules.NicknameModule;
 import dev.openhachimi.modules.TargethudModule;
-
-import com.mojang.blaze3d.systems.RenderSystem;
-import java.util.function.DoubleUnaryOperator;
-
-import dev.openhachimi.modules.ModuleManager;
+import dev.openhachimi.utils.render.RenderContext;
 import dev.openhachimi.utils.render.RenderUtil;
+import dev.openhachimi.utils.render.WorldRenderUtil;
 import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.utils.render.font.FontManager;
 import dev.openhachimi.utils.render.shader.RoundRectRender;
-import dev.openhachimi.utils.render.shader.Shader;
+import java.util.function.DoubleUnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,6 +30,9 @@ import org.lwjgl.glfw.GLFW;
 
 public class SimpleTargetHUD
 implements RenderableHud {
+    private static final float PANEL_WIDTH = 120.0f;
+    private static final float PANEL_HEIGHT = 38.0f;
+    private static final float PANEL_RADIUS = 5.0f;
     private float lastHealth;
     private float healthDelta;
     private boolean visible;
@@ -52,6 +54,22 @@ implements RenderableHud {
         this.fadeAnim.setCurrent(0.0f);
         this.slideAnim.setCurrent(5.0f);
         this.contentAnim.setCurrent(0.0f);
+    }
+
+    private static float[] handleDrag(Minecraft mc, float x, float y, float width, float height) {
+        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
+        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
+        boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().handle(), (int)0) == 1;
+        DraggedHUDManager.updateMouse(mouseX, mouseY, mouseDown);
+        DraggedHUDManager.offer(OWNER, x, y, width, height);
+        if (!DraggedHUDManager.isActive(OWNER)) {
+            return new float[]{x, y};
+        }
+        return new float[]{(float)mouseX - DraggedHUDManager.grabOffsetX(), (float)mouseY - DraggedHUDManager.grabOffsetY()};
+    }
+
+    private static float easeInPow3(double t) {
+        return (float)Math.pow(t, 3.0);
     }
 
     @Override
@@ -185,12 +203,8 @@ implements RenderableHud {
         float healthY = y + 31.0f;
         float healthH = 3.0f;
         float healthW = contentWidth - 2.0f;
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
         SimpleTargetHUD.drawBlurBackdrop(graphics, x, y, fade);
         RenderUtil.drawRoundedRect(graphics, x, y, 120.0f, 38.0f, 5.0f, (int)(70.0f * fade) << 24);
-        graphics.flush();
         float scaleValue = this.scaleAnim.value();
         float minScale = Math.max(0.7f, fade);
         float combinedScale = scaleValue * minScale;
@@ -199,7 +213,7 @@ implements RenderableHud {
         float headY = y + (38.0f - headSize) / 2.0f;
         if (drawTarget instanceof AbstractClientPlayer) {
             AbstractClientPlayer player = (AbstractClientPlayer)drawTarget;
-            ResourceLocation skin = player.getSkinTextureLocation();
+            Identifier skin = player.getSkin().body().texturePath();
             SimpleTargetHUD.drawRoundedTexture(graphics, skin, headX, headY, headSize, 5.0f * combinedScale, 0.125f, 0.125f, 0.125f, fade);
             SimpleTargetHUD.drawRoundedTexture(graphics, skin, headX, headY, headSize, 5.0f * combinedScale, 0.625f, 0.125f, 0.125f, fade);
         }
@@ -207,19 +221,16 @@ implements RenderableHud {
         float contentVal = this.contentAnim.value();
         String displayName = NicknameModule.nameFor((Entity)drawTarget, drawTarget.getName().getString());
         String displayHealth = "HP: " + (int)Math.ceil(drawTarget.getHealth());
-        graphics.flush();
-        graphics.pose().pushPose();
-        graphics.pose().translate(contentX, nameY + 1.0f + slideOff, 0.0f);
-        graphics.pose().scale(nameScale, nameScale, 1.0f);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(contentX, nameY + 1.0f + slideOff);
+        graphics.pose().scale(nameScale, nameScale);
         font.drawString(graphics, displayName, 0.0, 0.0, (int)(255.0f * fade) << 24 | 0xFFFFFF, true);
-        graphics.flush();
-        graphics.pose().popPose();
-        graphics.pose().pushPose();
-        graphics.pose().translate(contentX, nameY + 14.0f + slideOff, 0.0f);
-        graphics.pose().scale(subScale, subScale, 1.0f);
+        graphics.pose().popMatrix();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(contentX, nameY + 14.0f + slideOff);
+        graphics.pose().scale(subScale, subScale);
         font.drawString(graphics, displayHealth, 0.0, 0.0, (int)(255.0f * fade) << 24 | 0xFFFFFF, true);
-        graphics.flush();
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
         RenderUtil.drawRoundedRect(graphics, contentX, healthY, healthW, healthH, healthH / 2.0f, (int)(90.0f * fade) << 24);
         float lagWidth = this.healthLagAnim.value() * healthW;
         if (lagWidth > 0.0f) {
@@ -228,34 +239,14 @@ implements RenderableHud {
         if ((barWidth = this.healthAnim.value() * healthW * contentVal) > 0.0f) {
             RenderUtil.drawRoundedRect(graphics, contentX, healthY, barWidth, healthH, healthH / 2.0f, (int)(255.0f * fade) << 24 | 0xFFFFFF);
         }
-        graphics.flush();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
     }
 
-    private static float[] handleDrag(Minecraft mc, float x, float y, float width, float height) {
-        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
-        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
-        boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().getWindow(), (int)0) == 1;
-        DraggedHUDManager.updateMouse(mouseX, mouseY, mouseDown);
-        DraggedHUDManager.offer(OWNER, x, y, width, height);
-        if (!DraggedHUDManager.isActive(OWNER)) {
-            return new float[]{x, y};
-        }
-        return new float[]{(float)mouseX - DraggedHUDManager.grabOffsetX(), (float)mouseY - DraggedHUDManager.grabOffsetY()};
+    private static float easeOutPow4(double t) {
+        return (float)(1.0 - Math.pow(1.0 - t, 4.0));
     }
 
-    private static float easeOutPow3(double t) {
-        return (float)(1.0 - Math.pow(1.0 - t, 3.0));
-    }
-
-    private static float easeInPow3(double t) {
-        return (float)Math.pow(t, 3.0);
-    }
-
-    private static void drawRoundedTexture(GuiGraphics graphics, ResourceLocation tex, float x, float y, float size, float radius, float u0, float v0, float uvSize, float alpha) {
-        graphics.flush();
-        RoundRectRender.roundedTexture(graphics.pose().last().pose(), tex, x, y, size, radius, u0, v0, uvSize, 1.0f, 1.0f, 1.0f, alpha);
+    private static void drawRoundedTexture(GuiGraphics graphics, Identifier tex, float x, float y, float size, float radius, float u0, float v0, float uvSize, float alpha) {
+        RoundRectRender.roundedTexture(RenderContext.matrix(), tex, x, y, size, radius, u0, v0, uvSize, 1.0f, 1.0f, 1.0f, alpha);
     }
 
     private static float easeOutElastic(double t) {
@@ -265,17 +256,16 @@ implements RenderableHud {
         return (float)(Math.pow(2.0, -10.0 * t) * Math.sin((t * 10.0 - 0.75) * 2.0943951023931953) + 1.0);
     }
 
-    private static void drawBlurBackdrop(GuiGraphics graphics, float x, float y, float fade) {
-        graphics.flush();
-        Shader.glow(graphics.pose().last().pose(), x, y, 120.0f, 38.0f, 5.0f, 5.0f, Math.round(96.0f * fade) << 24);
-    }
-
     private static float easeOutPow5(double t) {
         return (float)(1.0 - Math.pow(1.0 - t, 5.0));
     }
 
-    private static float easeOutPow4(double t) {
-        return (float)(1.0 - Math.pow(1.0 - t, 4.0));
+    private static void drawBlurBackdrop(GuiGraphics graphics, float x, float y, float fade) {
+        WorldRenderUtil.glow(RenderContext.matrix(), x, y, 120.0f, 38.0f, 5.0f, 5.0f, Math.round(96.0f * fade) << 24);
+    }
+
+    private static float easeOutPow3(double t) {
+        return (float)(1.0 - Math.pow(1.0 - t, 3.0));
     }
 
     static final class Timer {
@@ -304,18 +294,18 @@ implements RenderableHud {
             this.value = (float)((double)this.from + ((double)this.to - (double)this.from) * this.easing.applyAsDouble(t));
         }
 
-        public void setCurrent(float v) {
-            this.value = v;
-            this.from = v;
-            this.to = v;
-        }
-
         public void animate(float target, float durationSec, DoubleUnaryOperator easingFn) {
             this.from = this.value;
             this.to = target;
             this.durationMs = Math.max(1.0f, durationSec * 1000.0f);
             this.start = System.currentTimeMillis();
             this.easing = easingFn;
+        }
+
+        public void setCurrent(float v) {
+            this.value = v;
+            this.from = v;
+            this.to = v;
         }
     }
 }

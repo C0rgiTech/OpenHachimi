@@ -1,12 +1,14 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ListSetting;
-
-import com.mojang.blaze3d.platform.InputConstants;
 import java.lang.reflect.Field;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -15,11 +17,6 @@ import org.lwjgl.glfw.GLFW;
 
 public class AutoclickerModule
 extends Module {
-    private static final byte[] S_43C9FF66 = new byte[]{3, 55, 54, 45, 1, 46, 43, 33, 41, 39, 48};  // XOR0x42 "AutoClicker"
-    private static final byte[] S_10586 = new byte[]{1, 18, 17};  // XOR0x42 "CPS"
-    private static final byte[] S_61666534 = new byte[]{13, 44, 46, 59, 3, 54, 54, 35, 33, 41};  // XOR0x42 "OnlyAttack"
-    private static final byte[] S_6935407F = new byte[]{36, 29, 123, 115, 114, 117, 122, 29};  // XOR0x42 "f_91078_"
-    private static final byte[] S_38080DE9 = new byte[]{47, 43, 49, 49, 22, 43, 47, 39};  // XOR0x42 "missTime"
     private static final Minecraft mc = Minecraft.getInstance();
     private static Field missTimeField;
     private static long lastClickTime;
@@ -28,6 +25,7 @@ extends Module {
 
     public AutoclickerModule() {
         super("AutoClicker", Category.COMBAT);
+        this.subscribeTick(this::hTick);
         this.values.add(this.cps);
         this.values.add(this.onlyAttack);
     }
@@ -48,28 +46,9 @@ extends Module {
         }
     }
 
-    private boolean attackKeyDown() {
-        if (AutoclickerModule.mc.options.keyAttack.isDown()) {
-            return true;
-        }
-        InputConstants.Key bound = AutoclickerModule.mc.options.keyAttack.getKey();
-        long window = mc.getWindow().getWindow();
-        if (bound.getType() == InputConstants.Type.MOUSE) {
-            return GLFW.glfwGetMouseButton((long)window, (int)bound.getValue()) == 1;
-        }
-        return InputConstants.isKeyDown((long)window, (int)bound.getValue());
-    }
-
-    private void clearMissTime() {
-        if (missTimeField == null) {
-            return;
-        }
-        try {
-            missTimeField.setInt(mc, 0);
-        }
-        catch (Exception exception) {
-            // empty catch block
-        }
+    @Override
+    public void onEnable() {
+        lastClickTime = 0L;
     }
 
     @Override
@@ -77,13 +56,7 @@ extends Module {
         lastClickTime = 0L;
     }
 
-    @Override
-    public void onEnable() {
-        lastClickTime = 0L;
-    }
-
-    @Override
-    public void onTick() {
+    private void hTick() {
         int clicksPerSecond;
         if (AutoclickerModule.mc.player == null || AutoclickerModule.mc.level == null) {
             return;
@@ -114,6 +87,29 @@ extends Module {
         this.clearMissTime();
         KeyMapping.click((InputConstants.Key)AutoclickerModule.mc.options.keyAttack.getKey());
         lastClickTime = now;
+    }
+
+    private boolean attackKeyDown() {
+        if (AutoclickerModule.mc.options.keyAttack.isDown()) {
+            return true;
+        }
+        InputConstants.Key bound = AutoclickerModule.mc.options.keyAttack.getKey();
+        if (bound.getType() == InputConstants.Type.MOUSE) {
+            return GLFW.glfwGetMouseButton((long)mc.getWindow().handle(), (int)bound.getValue()) == 1;
+        }
+        return InputConstants.isKeyDown((Window)mc.getWindow(), (int)bound.getValue());
+    }
+
+    private void clearMissTime() {
+        if (missTimeField == null) {
+            return;
+        }
+        try {
+            missTimeField.setInt(mc, 0);
+        }
+        catch (Exception exception) {
+            // empty catch block
+        }
     }
 }
 

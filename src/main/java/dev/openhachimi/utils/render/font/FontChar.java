@@ -1,15 +1,15 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.render.font;
 
 import dev.openhachimi.render.InterpolationTexture;
-
+import dev.openhachimi.utils.render.font.GlyphLayout;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.HashMap;
-
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.stb.STBTTFontinfo;
 import org.lwjgl.stb.STBTTPackContext;
@@ -24,11 +24,13 @@ public class FontChar {
     private final float ascent;
     private final GlyphLayout[] charData;
     private final int from;
+    private final int atlasSize;
     private final HashMap<String, Double> widthCache;
 
     public FontChar(ByteBuffer fontBuffer, int fontHeight, int from, int to, int atlasSize) {
         this.height = fontHeight;
         this.from = from;
+        this.atlasSize = atlasSize;
         this.widthCache = new HashMap();
         STBTTFontinfo fontInfo = STBTTFontinfo.create();
         STBTruetype.stbtt_InitFont((STBTTFontinfo)fontInfo, (ByteBuffer)fontBuffer);
@@ -54,12 +56,24 @@ public class FontChar {
         }
     }
 
+    public Identifier id() {
+        AbstractTexture t = this.texture;
+        if (t instanceof InterpolationTexture) {
+            return ((InterpolationTexture)t).id();
+        }
+        return null;
+    }
+
     public int getFrom() {
         return this.from;
     }
 
     public double getHeight() {
         return this.height;
+    }
+
+    public float getScale() {
+        return this.scale;
     }
 
     public double getWidth(String text) {
@@ -92,8 +106,8 @@ public class FontChar {
         return this.charData;
     }
 
-    public float getScale() {
-        return this.scale;
+    public int getAtlasSize() {
+        return this.atlasSize;
     }
 }
 

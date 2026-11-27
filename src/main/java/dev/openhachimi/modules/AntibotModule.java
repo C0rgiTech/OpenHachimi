@@ -1,15 +1,17 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.ModuleManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
 public class AntibotModule
 extends Module {
-    private static final byte[] S_30BD86E5 = new byte[]{3, 44, 54, 43, 0, 45, 54};  // XOR0x42 "AntiBot"
 
     public AntibotModule() {
         super("AntiBot", Category.MISC);

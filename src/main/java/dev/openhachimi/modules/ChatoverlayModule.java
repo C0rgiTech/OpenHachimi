@@ -1,17 +1,18 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.NumberSetting;
-import dev.openhachimi.utils.render.shader.Shader;
-import dev.openhachimi.utils.render.font.Font;
-import dev.openhachimi.utils.render.RenderUtil;
 import dev.openhachimi.utils.ColorValue;
+import dev.openhachimi.utils.render.RenderContext;
+import dev.openhachimi.utils.render.RenderUtil;
+import dev.openhachimi.utils.render.WorldRenderUtil;
+import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.utils.render.font.FontManager;
-
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -31,28 +32,6 @@ import net.minecraft.util.FormattedCharSequence;
 
 public class ChatoverlayModule
 extends Module {
-    private static final byte[] S_17D3FDB8 = new byte[]{1, 42, 35, 54, 13, 52, 39, 48, 46, 35, 59};  // XOR0x42 "ChatOverlay"
-    private static final byte[] S_56CAF42B = new byte[]{13, 36, 36, 49, 39, 54, 98, 26};  // XOR0x42 "Offset X"
-    private static final byte[] S_56CAF42C = new byte[]{13, 36, 36, 49, 39, 54, 98, 27};  // XOR0x42 "Offset Y"
-    private static final byte[] S_4FB3DA6 = new byte[]{21, 43, 38, 54, 42};  // XOR0x42 "Width"
-    private static final byte[] S_9D7D47 = new byte[]{10, 39, 43, 37, 42, 54};  // XOR0x42 "Height"
-    private static final byte[] S_1822B132 = new byte[]{4, 45, 44, 54, 98, 17, 43, 56, 39};  // XOR0x42 "Font Size"
-    private static final byte[] S_33FF94C2 = new byte[]{4, 45, 44, 54, 98, 0, 48, 43, 37, 42, 54, 44, 39, 49, 49};  // XOR0x42 "Font Brightness"
-    private static final byte[] S_4A9B9CAA = new byte[]{14, 43, 44, 39, 98, 5, 35, 50};  // XOR0x42 "Line Gap"
-    private static final byte[] S_276A314E = new byte[]{0, 35, 33, 41, 37, 48, 45, 55, 44, 38};  // XOR0x42 "Background"
-    private static final byte[] S_2E49D5A3 = new byte[]{0, 5, 98, 3, 46, 50, 42, 35};  // XOR0x42 "BG Alpha"
-    private static final byte[] S_1FE8007B = new byte[]{11, 44, 50, 55, 54, 98, 0, 5};  // XOR0x42 "Input BG"
-    private static final byte[] S_77545548 = new byte[]{11, 44, 50, 55, 54, 98, 3, 46, 50, 42, 35};  // XOR0x42 "Input Alpha"
-    private static final byte[] S_6C28466E = new byte[]{3, 46, 53, 35, 59, 49, 98, 17, 42, 45, 53};  // XOR0x42 "Always Show"
-    private static final byte[] S_7E717373 = new byte[]{22, 39, 58, 54, 98, 17, 42, 35, 38, 45, 53};  // XOR0x42 "Text Shadow"
-    private static final byte[] S_60E4C402 = new byte[]{15, 39, 49, 49, 35, 37, 39, 98, 14, 43, 36, 39, 54, 43, 47, 39};  // XOR0x42 "Message Lifetime"
-    private static final byte[] S_6E87E6B = new byte[]{9, 39, 39, 50, 98, 1, 45, 46, 45, 48, 49};  // XOR0x42 "Keep Colors"
-    private static final byte[] S_0 = new byte[0];
-    private static final byte[] S_41 = new byte[]{3};
-    private static final byte[] S_42 = new byte[]{0};
-    private static final byte[] S_18E70626 = new byte[]{49, 33, 48, 45, 46, 46, 32, 35, 48};  // XOR0x42 "scrollbar"
-    private static final byte[] S_49E5E6CD = new byte[]{49, 33, 48, 45, 46, 46};  // XOR0x42 "scroll"
-    private static final byte[] S_A = new byte[]{72};
     private static final float DEFAULT_WIDTH = 320.0f;
     private static final float DEFAULT_HEIGHT = 180.0f;
     private static final float PADDING = 8.0f;
@@ -93,6 +72,7 @@ extends Module {
 
     public ChatoverlayModule() {
         super("ChatOverlay", Category.RENDER);
+        this.subscribeWorldChange(this::hWorldChange);
         this.offsetX.setVisible(() -> false);
         this.offsetY.setVisible(() -> false);
         this.values.add(this.offsetX);
@@ -130,7 +110,7 @@ extends Module {
         int len = text.length();
         while (i < len) {
             char ch = text.charAt(i);
-            if (ch == '§' && i + 1 < len) {
+            if (ch == '\u00a7' && i + 1 < len) {
                 char next = text.charAt(i + 1);
                 int seqEnd = next == 'x' || next == 'X' ? Math.min(len, i + 14) : i + 2;
                 String seq = text.substring(i, seqEnd);
@@ -192,6 +172,141 @@ extends Module {
             out.append((String)parts.get(k));
         }
         return out.toString();
+    }
+
+    @Override
+    public void onEnable() {
+        this.lines.clear();
+        this.lastSignature = "";
+        this.animatedHeight = -1.0f;
+        this.animatedInput = 0.0f;
+        this.animatedInputAlpha = 0.0f;
+        this.lastFrameNanos = System.nanoTime();
+    }
+
+    @Override
+    public void onDisable() {
+        this.lines.clear();
+        this.lastSignature = "";
+        this.animatedHeight = -1.0f;
+        this.animatedInput = 0.0f;
+        this.animatedInputAlpha = 0.0f;
+        this.lastFrameNanos = System.nanoTime();
+        this.resetTracking();
+    }
+
+    private EditBox findInput(Screen screen) {
+        if (screen == null) {
+            return null;
+        }
+        for (Class<?> c = screen.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (!EditBox.class.isAssignableFrom(field.getType())) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(screen);
+                    if (!(value instanceof EditBox)) continue;
+                    return (EditBox)value;
+                }
+                catch (Throwable throwable) {
+                    // empty catch block
+                }
+            }
+        }
+        return null;
+    }
+
+    private String styledText(Component content) {
+        if (content == null) {
+            return "";
+        }
+        if (!((Boolean)this.keepColors.get()).booleanValue()) {
+            return content.getString();
+        }
+        try {
+            return this.plain(content.getVisualOrderText());
+        }
+        catch (Throwable ignored) {
+            return content.getString();
+        }
+    }
+
+    private static int styleRgb(Style style) {
+        try {
+            TextColor color = style.getColor();
+            if (color != null) {
+                return color.getValue() & 0xFFFFFF;
+            }
+        }
+        catch (Throwable throwable) {
+            // empty catch block
+        }
+        return 0xFFFFFF;
+    }
+
+    private void drawLine(GuiGraphics graphics, Font font, String line, float textX, float ly, float fontScale) {
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(textX, ly);
+        graphics.pose().scale(fontScale, fontScale);
+        int color = this.textColor();
+        if (((Boolean)this.textShadow.get()).booleanValue()) {
+            font.drawStringWithShadow(graphics, line, 0.0, 0.0, color);
+        } else {
+            font.drawString(graphics, line, 0.0, 0.0, color);
+        }
+        graphics.pose().popMatrix();
+    }
+
+    private String plain(FormattedCharSequence sequence) {
+        if (sequence == null) {
+            return "";
+        }
+        boolean colors = (Boolean)this.keepColors.get();
+        StringBuilder builder = new StringBuilder();
+        int[] lastColor = new int[]{-1};
+        ArrayList<int[]> segColors = new ArrayList<int[]>();
+        ArrayList<String> segText = new ArrayList<String>();
+        StringBuilder cur = new StringBuilder();
+        int curColor = -1;
+        int[] curColorBox = new int[]{-1};
+        sequence.accept((index, style, code) -> {
+            int rgb;
+            int n = rgb = colors && style != null ? ChatoverlayModule.styleRgb(style) : 0xFFFFFF;
+            if (rgb != curColorBox[0]) {
+                if (cur.length() > 0) {
+                    segColors.add(new int[]{curColorBox[0]});
+                    segText.add(cur.toString());
+                    cur.setLength(0);
+                }
+                curColorBox[0] = rgb;
+            }
+            cur.appendCodePoint(code);
+            return true;
+        });
+        if (cur.length() > 0) {
+            segColors.add(new int[]{curColorBox[0]});
+            segText.add(cur.toString());
+        }
+        if (!colors) {
+            StringBuilder plainOut = new StringBuilder();
+            for (String t : segText) {
+                plainOut.append(t);
+            }
+            return plainOut.toString();
+        }
+        for (int i = 0; i < segText.size(); ++i) {
+            int rgb = ((int[])segColors.get(i))[0];
+            if (rgb != 0xFFFFFF) {
+                builder.append('\u00a7').append('x');
+                for (int shift = 20; shift >= 0; shift -= 4) {
+                    builder.append('\u00a7').append(Integer.toHexString(rgb >> shift & 0xF));
+                }
+            } else {
+                builder.append('\u00a7').append('r');
+            }
+            builder.append((String)segText.get(i));
+        }
+        return builder.toString();
     }
 
     public void render(Minecraft mc, GuiGraphics graphics) {
@@ -281,6 +396,67 @@ extends Module {
         this.renderPanel(graphics, font, input, chatting, x, y, panelWidth, drawHeight, fontScale, rowHeight, this.animatedInput, this.animatedInputAlpha, scrollPos);
     }
 
+    private static int withAlpha(int rgb, float alpha) {
+        int a = (int)(Math.max(0.0f, Math.min(1.0f, alpha)) * 255.0f);
+        return a << 24 | rgb & 0xFFFFFF;
+    }
+
+    private int textColor() {
+        float b = Math.max(0.0f, Math.min(1.0f, ((Float)this.fontBrightness.get()).floatValue()));
+        int r = (int)(255.0f * b);
+        int g = (int)(255.0f * b);
+        int bl = (int)(255.0f * b);
+        if (b > 0.02f && b < 0.5f) {
+            bl = Math.min(255, bl + (int)(18.0f * (1.0f - b * 2.0f)));
+        }
+        return 0xFF000000 | r << 16 | g << 8 | bl;
+    }
+
+    public void onScroll(double delta) {
+        if (delta == 0.0) {
+            return;
+        }
+        int page = Math.max(1, this.lastPageRows);
+        int total = Math.max(this.lastTotalRows, this.lines.size());
+        int maxOffset = Math.max(0, total - page);
+        int step = delta > 0.0 ? 1 : -1;
+        this.scrollOffset = Math.max(0, Math.min(maxOffset, this.scrollOffset + step));
+    }
+
+    private void renderPanel(GuiGraphics graphics, Font font, EditBox input, boolean chatting, float x, float y, float panelWidth, float panelHeight, float fontScale, float rowHeight, float inputOffset, float inputAlpha, int scrollPos) {
+        int bg = ChatoverlayModule.withAlpha((Integer)this.bgColor.get(), ((Float)this.bgAlpha.get()).floatValue());
+        ChatoverlayModule.drawRounded(graphics, x, y, panelWidth, panelHeight, 8.0f, bg);
+        float textX = x + 8.0f;
+        float historyBottom = y + panelHeight - 8.0f - inputOffset;
+        float historyTop = y + 8.0f;
+        float inputTop = y + panelHeight - 8.0f - 13.0f;
+        this.drawHistory(graphics, font, textX, historyTop, historyBottom, panelWidth, fontScale, rowHeight, scrollPos);
+        if (input != null && inputAlpha > 0.01f) {
+            this.drawInputBox(graphics, font, input, textX, inputTop, panelWidth, fontScale, inputAlpha);
+        }
+    }
+
+    public boolean suppressesVanillaScreen() {
+        return this.enabled;
+    }
+
+    private void hWorldChange() {
+        this.lines.clear();
+        this.linesAll.clear();
+        this.lastSignature = "";
+        this.scrollOffset = 0;
+        this.wasChatting = false;
+        this.discardStale = true;
+        this.resetTracking();
+    }
+
+    private static void drawRounded(GuiGraphics graphics, float x, float y, float width, float height, float radius, int color) {
+        if (width < 0.5f || height < 0.5f) {
+            return;
+        }
+        WorldRenderUtil.corners(RenderContext.matrix(), x, y, width, height, radius, radius, radius, radius, color);
+    }
+
     private void applyLifetime(boolean keepAll) {
         float seconds = ((Float)this.fadeSeconds.get()).floatValue();
         this.lines.clear();
@@ -295,25 +471,62 @@ extends Module {
         }
     }
 
-    private EditBox findInput(Screen screen) {
-        if (screen == null) {
-            return null;
-        }
-        for (Class<?> c = screen.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Field field : c.getDeclaredFields()) {
-                if (!EditBox.class.isAssignableFrom(field.getType())) continue;
-                try {
+    private void resetTracking() {
+        this.prevTexts.clear();
+        this.prevTimes.clear();
+        this.prevRawSize = 0;
+    }
+
+    private int readScrollPos(Minecraft mc) {
+        try {
+            ChatComponent chat = mc.gui.getChat();
+            for (Class<?> c = chat.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                for (Field field : c.getDeclaredFields()) {
+                    boolean nameHit;
+                    if (field.getType() != Integer.TYPE) continue;
+                    String name = field.getName().toLowerCase();
+                    boolean bl = nameHit = name.contains("scrollbar") || name.contains("scroll");
+                    if (!nameHit) continue;
                     field.setAccessible(true);
-                    Object value = field.get(screen);
-                    if (!(value instanceof EditBox)) continue;
-                    return (EditBox)value;
-                }
-                catch (Throwable throwable) {
-                    // empty catch block
+                    int v = field.getInt(chat);
+                    if (v < 0) continue;
+                    return v;
                 }
             }
         }
-        return null;
+        catch (Throwable throwable) {
+            // empty catch block
+        }
+        return 0;
+    }
+
+    private void drawInputBox(GuiGraphics graphics, Font font, EditBox input, float textX, float inputTop, float panelWidth, float fontScale, float inputAlpha) {
+        int inBg = ChatoverlayModule.withAlpha((Integer)this.inputColor.get(), ((Float)this.inputAlpha.get()).floatValue() * inputAlpha);
+        float inputWidth = panelWidth - 16.0f;
+        ChatoverlayModule.drawRounded(graphics, textX, inputTop, inputWidth, 13.0f, 4.0f, inBg);
+        String value = input.getValue();
+        float textY = inputTop + (13.0f - (float)font.getHeight() * fontScale) / 2.0f;
+        if (value != null && !value.isEmpty() && inputAlpha > 0.5f) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(textX + 4.0f, textY);
+            graphics.pose().scale(fontScale, fontScale);
+            int color = this.textColor();
+            if (((Boolean)this.textShadow.get()).booleanValue()) {
+                font.drawStringWithShadow(graphics, value, 0.0, 0.0, color);
+            } else {
+                font.drawString(graphics, value, 0.0, 0.0, color);
+            }
+            graphics.pose().popMatrix();
+        }
+        if (input.isFocused() && inputAlpha > 0.9f && System.currentTimeMillis() / 500L % 2L == 0L) {
+            float maxCaret;
+            float typed = value != null && !value.isEmpty() ? (float)font.getStringWidth(value) * fontScale : 0.0f;
+            float caretX = textX + 4.0f + typed;
+            if (caretX > (maxCaret = textX + inputWidth - 4.0f)) {
+                caretX = maxCaret;
+            }
+            graphics.fill((int)caretX, (int)(inputTop + 3.0f), (int)caretX + 1, (int)(inputTop + 13.0f - 3.0f), -1777178);
+        }
     }
 
     private void renderFallback(Minecraft mc, GuiGraphics graphics) {
@@ -324,29 +537,46 @@ extends Module {
         graphics.fill(4, (int)(guiHeight - h - 4.0f), (int)(4.0f + w), (int)(guiHeight - 4.0f), ChatoverlayModule.withAlpha((Integer)this.bgColor.get(), ((Float)this.bgAlpha.get()).floatValue()));
     }
 
-    private void renderPanel(GuiGraphics graphics, Font font, EditBox input, boolean chatting, float x, float y, float panelWidth, float panelHeight, float fontScale, float rowHeight, float inputOffset, float inputAlpha, int scrollPos) {
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        graphics.flush();
-        int bg = ChatoverlayModule.withAlpha((Integer)this.bgColor.get(), ((Float)this.bgAlpha.get()).floatValue());
-        ChatoverlayModule.drawRounded(graphics, x, y, panelWidth, panelHeight, 8.0f, bg);
-        float textX = x + 8.0f;
-        float historyBottom = y + panelHeight - 8.0f - inputOffset;
-        float historyTop = y + 8.0f;
-        float inputTop = y + panelHeight - 8.0f - 13.0f;
-        this.drawHistory(graphics, font, textX, historyTop, historyBottom, panelWidth, fontScale, rowHeight, scrollPos);
-        if (input != null && inputAlpha > 0.01f) {
-            this.drawInputBox(graphics, font, input, textX, inputTop, panelWidth, fontScale, inputAlpha);
+    private Component extractComponent(Object entry) {
+        for (Class<?> c = entry.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field part : c.getDeclaredFields()) {
+                if (!Component.class.isAssignableFrom(part.getType())) continue;
+                try {
+                    part.setAccessible(true);
+                    Object value = part.get(entry);
+                    if (!(value instanceof Component)) continue;
+                    return (Component)value;
+                }
+                catch (Throwable throwable) {
+                    // empty catch block
+                }
+            }
         }
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+        return null;
     }
 
-    private void resetTracking() {
-        this.prevTexts.clear();
-        this.prevTimes.clear();
-        this.prevRawSize = 0;
+    private void drawHistory(GuiGraphics graphics, Font font, float textX, float historyTop, float historyBottom, float panelWidth, float fontScale, float rowHeight, int scrollPos) {
+        int idx;
+        float textWidth = panelWidth - 16.0f;
+        ArrayList<String> wrapped = new ArrayList<String>();
+        for (ChatLine line : this.lines) {
+            String w = this.wrap(font, line.text, textWidth, fontScale);
+            if (w.isEmpty()) continue;
+            for (String part : w.split("\n", -1)) {
+                wrapped.add(part);
+            }
+        }
+        int maxRows = Math.max(1, (int)((historyBottom - historyTop) / rowHeight));
+        this.lastTotalRows = wrapped.size();
+        int total = wrapped.size();
+        int shown = Math.min(Math.max(0, total - scrollPos), maxRows);
+        float baseY = historyBottom - (float)shown * rowHeight;
+        for (int row = 0; row < shown && (idx = row + scrollPos) < total; ++row) {
+            String line = (String)wrapped.get(idx);
+            if (line == null || line.isEmpty()) continue;
+            float ly = baseY + (float)(shown - 1 - row) * rowHeight;
+            this.drawLine(graphics, font, line, textX, ly, fontScale);
+        }
     }
 
     public int scrollOffset() {
@@ -431,49 +661,6 @@ extends Module {
         this.linesAll = rebuilt;
     }
 
-    private String styledText(Component content) {
-        if (content == null) {
-            return "";
-        }
-        if (!((Boolean)this.keepColors.get()).booleanValue()) {
-            return content.getString();
-        }
-        try {
-            return this.plain(content.getVisualOrderText());
-        }
-        catch (Throwable ignored) {
-            return content.getString();
-        }
-    }
-
-    private int readScrollPos(Minecraft mc) {
-        try {
-            ChatComponent chat = mc.gui.getChat();
-            for (Class<?> c = chat.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-                for (Field field : c.getDeclaredFields()) {
-                    boolean nameHit;
-                    if (field.getType() != Integer.TYPE) continue;
-                    String name = field.getName().toLowerCase();
-                    boolean bl = nameHit = name.contains("scrollbar") || name.contains("scroll");
-                    if (!nameHit) continue;
-                    field.setAccessible(true);
-                    int v = field.getInt(chat);
-                    if (v < 0) continue;
-                    return v;
-                }
-            }
-        }
-        catch (Throwable throwable) {
-            // empty catch block
-        }
-        return 0;
-    }
-
-    private static int withAlpha(int rgb, float alpha) {
-        int a = (int)(Math.max(0.0f, Math.min(1.0f, alpha)) * 255.0f);
-        return a << 24 | rgb & 0xFFFFFF;
-    }
-
     private List<String> readMessages(Minecraft mc) {
         ArrayList<String> out = new ArrayList<String>();
         try {
@@ -515,223 +702,6 @@ extends Module {
             // empty catch block
         }
         return out;
-    }
-
-    private void drawInputBox(GuiGraphics graphics, Font font, EditBox input, float textX, float inputTop, float panelWidth, float fontScale, float inputAlpha) {
-        int inBg = ChatoverlayModule.withAlpha((Integer)this.inputColor.get(), ((Float)this.inputAlpha.get()).floatValue() * inputAlpha);
-        float inputWidth = panelWidth - 16.0f;
-        ChatoverlayModule.drawRounded(graphics, textX, inputTop, inputWidth, 13.0f, 4.0f, inBg);
-        String value = input.getValue();
-        float textY = inputTop + (13.0f - (float)font.getHeight() * fontScale) / 2.0f;
-        if (value != null && !value.isEmpty() && inputAlpha > 0.5f) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(textX + 4.0f, textY, 0.0f);
-            graphics.pose().scale(fontScale, fontScale, 1.0f);
-            int color = this.textColor();
-            if (((Boolean)this.textShadow.get()).booleanValue()) {
-                font.drawStringWithShadow(graphics, value, 0.0, 0.0, color);
-            } else {
-                font.drawString(graphics, value, 0.0, 0.0, color);
-            }
-            graphics.flush();
-            graphics.pose().popPose();
-        }
-        if (input.isFocused() && inputAlpha > 0.9f && System.currentTimeMillis() / 500L % 2L == 0L) {
-            float maxCaret;
-            float typed = value != null && !value.isEmpty() ? (float)font.getStringWidth(value) * fontScale : 0.0f;
-            float caretX = textX + 4.0f + typed;
-            if (caretX > (maxCaret = textX + inputWidth - 4.0f)) {
-                caretX = maxCaret;
-            }
-            graphics.fill((int)caretX, (int)(inputTop + 3.0f), (int)caretX + 1, (int)(inputTop + 13.0f - 3.0f), -1777178);
-        }
-    }
-
-    private static int styleRgb(Style style) {
-        try {
-            TextColor color = style.getColor();
-            if (color != null) {
-                return color.getValue() & 0xFFFFFF;
-            }
-        }
-        catch (Throwable throwable) {
-            // empty catch block
-        }
-        return 0xFFFFFF;
-    }
-
-    private static void drawRounded(GuiGraphics graphics, float x, float y, float width, float height, float radius, int color) {
-        if (width < 0.5f || height < 0.5f) {
-            return;
-        }
-        graphics.flush();
-        Shader.corners(graphics.pose().last().pose(), x, y, width, height, radius, radius, radius, radius, color);
-    }
-
-    private void drawLine(GuiGraphics graphics, Font font, String line, float textX, float ly, float fontScale) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(textX, ly, 0.0f);
-        graphics.pose().scale(fontScale, fontScale, 1.0f);
-        int color = this.textColor();
-        if (((Boolean)this.textShadow.get()).booleanValue()) {
-            font.drawStringWithShadow(graphics, line, 0.0, 0.0, color);
-        } else {
-            font.drawString(graphics, line, 0.0, 0.0, color);
-        }
-        graphics.flush();
-        graphics.pose().popPose();
-    }
-
-    private void drawHistory(GuiGraphics graphics, Font font, float textX, float historyTop, float historyBottom, float panelWidth, float fontScale, float rowHeight, int scrollPos) {
-        int idx;
-        float textWidth = panelWidth - 16.0f;
-        ArrayList<String> wrapped = new ArrayList<String>();
-        for (ChatLine line : this.lines) {
-            String w = this.wrap(font, line.text, textWidth, fontScale);
-            if (w.isEmpty()) continue;
-            for (String part : w.split("\n", -1)) {
-                wrapped.add(part);
-            }
-        }
-        int maxRows = Math.max(1, (int)((historyBottom - historyTop) / rowHeight));
-        this.lastTotalRows = wrapped.size();
-        int total = wrapped.size();
-        int shown = Math.min(Math.max(0, total - scrollPos), maxRows);
-        float baseY = historyBottom - (float)shown * rowHeight;
-        for (int row = 0; row < shown && (idx = row + scrollPos) < total; ++row) {
-            String line = (String)wrapped.get(idx);
-            if (line == null || line.isEmpty()) continue;
-            float ly = baseY + (float)(shown - 1 - row) * rowHeight;
-            this.drawLine(graphics, font, line, textX, ly, fontScale);
-        }
-    }
-
-    private String plain(FormattedCharSequence sequence) {
-        if (sequence == null) {
-            return "";
-        }
-        boolean colors = (Boolean)this.keepColors.get();
-        StringBuilder builder = new StringBuilder();
-        int[] lastColor = new int[]{-1};
-        ArrayList<int[]> segColors = new ArrayList<int[]>();
-        ArrayList<String> segText = new ArrayList<String>();
-        StringBuilder cur = new StringBuilder();
-        int curColor = -1;
-        int[] curColorBox = new int[]{-1};
-        sequence.accept((index, style, code) -> {
-            int rgb;
-            int n = rgb = colors && style != null ? ChatoverlayModule.styleRgb(style) : 0xFFFFFF;
-            if (rgb != curColorBox[0]) {
-                if (cur.length() > 0) {
-                    segColors.add(new int[]{curColorBox[0]});
-                    segText.add(cur.toString());
-                    cur.setLength(0);
-                }
-                curColorBox[0] = rgb;
-            }
-            cur.appendCodePoint(code);
-            return true;
-        });
-        if (cur.length() > 0) {
-            segColors.add(new int[]{curColorBox[0]});
-            segText.add(cur.toString());
-        }
-        if (!colors) {
-            StringBuilder plainOut = new StringBuilder();
-            for (String t : segText) {
-                plainOut.append(t);
-            }
-            return plainOut.toString();
-        }
-        for (int i = 0; i < segText.size(); ++i) {
-            int rgb = ((int[])segColors.get(i))[0];
-            if (rgb != 0xFFFFFF) {
-                builder.append('§').append('x');
-                for (int shift = 20; shift >= 0; shift -= 4) {
-                    builder.append('§').append(Integer.toHexString(rgb >> shift & 0xF));
-                }
-            } else {
-                builder.append('§').append('r');
-            }
-            builder.append((String)segText.get(i));
-        }
-        return builder.toString();
-    }
-
-    @Override
-    public void onDisable() {
-        this.lines.clear();
-        this.lastSignature = "";
-        this.animatedHeight = -1.0f;
-        this.animatedInput = 0.0f;
-        this.animatedInputAlpha = 0.0f;
-        this.lastFrameNanos = System.nanoTime();
-        this.resetTracking();
-    }
-
-    @Override
-    public void onEnable() {
-        this.lines.clear();
-        this.lastSignature = "";
-        this.animatedHeight = -1.0f;
-        this.animatedInput = 0.0f;
-        this.animatedInputAlpha = 0.0f;
-        this.lastFrameNanos = System.nanoTime();
-    }
-
-    private Component extractComponent(Object entry) {
-        for (Class<?> c = entry.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Field part : c.getDeclaredFields()) {
-                if (!Component.class.isAssignableFrom(part.getType())) continue;
-                try {
-                    part.setAccessible(true);
-                    Object value = part.get(entry);
-                    if (!(value instanceof Component)) continue;
-                    return (Component)value;
-                }
-                catch (Throwable throwable) {
-                    // empty catch block
-                }
-            }
-        }
-        return null;
-    }
-
-    public boolean suppressesVanillaScreen() {
-        return this.enabled;
-    }
-
-    public void onScroll(double delta) {
-        if (delta == 0.0) {
-            return;
-        }
-        int page = Math.max(1, this.lastPageRows);
-        int total = Math.max(this.lastTotalRows, this.lines.size());
-        int maxOffset = Math.max(0, total - page);
-        int step = delta > 0.0 ? 1 : -1;
-        this.scrollOffset = Math.max(0, Math.min(maxOffset, this.scrollOffset + step));
-    }
-
-    @Override
-    public void onWorldChange() {
-        this.lines.clear();
-        this.linesAll.clear();
-        this.lastSignature = "";
-        this.scrollOffset = 0;
-        this.wasChatting = false;
-        this.discardStale = true;
-        this.resetTracking();
-    }
-
-    private int textColor() {
-        float b = Math.max(0.0f, Math.min(1.0f, ((Float)this.fontBrightness.get()).floatValue()));
-        int r = (int)(255.0f * b);
-        int g = (int)(255.0f * b);
-        int bl = (int)(255.0f * b);
-        if (b > 0.02f && b < 0.5f) {
-            bl = Math.min(255, bl + (int)(18.0f * (1.0f - b * 2.0f)));
-        }
-        return 0xFF000000 | r << 16 | g << 8 | bl;
     }
 
     private static final class ChatLine {

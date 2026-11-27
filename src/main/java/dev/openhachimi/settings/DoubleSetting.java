@@ -1,12 +1,12 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.settings;
 
+import dev.openhachimi.settings.Setting;
 
 public class DoubleSetting
 extends Setting<String> {
-    private static final byte[] S_0 = new byte[0];
     private Runnable action;
     public final String label;
     public float animHover = 0.0f;
@@ -37,13 +37,13 @@ extends Setting<String> {
     }
 
     @Override
-    public void click(int mouseX, int mouseY, int x, int width) {
-        this.run();
+    public String getDisplay() {
+        return this.label;
     }
 
     @Override
-    public String getDisplay() {
-        return this.label;
+    public void click(int mouseX, int mouseY, int x, int width) {
+        this.run();
     }
 }
 

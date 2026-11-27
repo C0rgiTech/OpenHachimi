@@ -1,12 +1,13 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.NumberSetting;
 import dev.openhachimi.utils.rotation.RotationUtil2;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.protocol.Packet;
@@ -17,10 +18,6 @@ import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 
 public class CrystalauraModule
 extends Module {
-    private static final byte[] S_22F8F199 = new byte[]{1, 48, 59, 49, 54, 35, 46, 3, 55, 48, 35};  // XOR0x42 "CrystalAura"
-    private static final byte[] S_4B1491D = new byte[]{16, 35, 44, 37, 39};  // XOR0x42 "Range"
-    private static final byte[] S_123FC97B = new byte[]{16, 45, 54, 35, 54, 39};  // XOR0x42 "Rotate"
-    private static final byte[] S_4C94EDE = new byte[]{17, 53, 43, 44, 37};  // XOR0x42 "Swing"
     private static final Minecraft mc = Minecraft.getInstance();
     private final NumberSetting range = new NumberSetting("Range", 3.0f, 1.0f, 6.0f);
     private final BooleanSetting rotate = new BooleanSetting("Rotate", true);
@@ -32,25 +29,13 @@ extends Module {
 
     public CrystalauraModule() {
         super("CrystalAura", Category.COMBAT);
+        this.subscribePreTick(this::hPreTick);
+        this.subscribeRender2D(this::hRender2D);
+        this.subscribeTick(this::hTick);
+        this.subscribeWorldChange(this::hWorldChange);
         this.values.add(this.range);
         this.values.add(this.rotate);
         this.values.add(this.swing);
-    }
-
-    public void attack() {
-        if (this.target == null || CrystalauraModule.mc.player == null || mc.getConnection() == null) {
-            return;
-        }
-        mc.getConnection().send((Packet)ServerboundInteractPacket.createAttackPacket((Entity)this.target, (boolean)false));
-        if (((Boolean)this.swing.get()).booleanValue()) {
-            CrystalauraModule.mc.player.swing(InteractionHand.MAIN_HAND);
-        }
-    }
-
-    @Override
-    public void onDisable() {
-        this.target = null;
-        hasTargetRotation = false;
     }
 
     @Override
@@ -60,7 +45,12 @@ extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onDisable() {
+        this.target = null;
+        hasTargetRotation = false;
+    }
+
+    private void hTick() {
         if (this.target == null || !hasTargetRotation) {
             return;
         }
@@ -74,8 +64,7 @@ extends Module {
         hasTargetRotation = false;
     }
 
-    @Override
-    public void onPreTick() {
+    private void hPreTick() {
         if (CrystalauraModule.mc.player == null || CrystalauraModule.mc.level == null || CrystalauraModule.mc.screen != null) {
             this.target = null;
             return;
@@ -109,14 +98,22 @@ extends Module {
         hasTargetRotation = this.target != null;
     }
 
-    @Override
-    public void onWorldChange() {
-        this.target = null;
-        hasTargetRotation = false;
+    private void hRender2D(GuiGraphics graphics, float partialTick) {
     }
 
-    @Override
-    public void onRender2D(GuiGraphics graphics, float partialTick) {
+    public void attack() {
+        if (this.target == null || CrystalauraModule.mc.player == null || mc.getConnection() == null) {
+            return;
+        }
+        mc.getConnection().send((Packet)ServerboundInteractPacket.createAttackPacket((Entity)this.target, (boolean)false));
+        if (((Boolean)this.swing.get()).booleanValue()) {
+            CrystalauraModule.mc.player.swing(InteractionHand.MAIN_HAND);
+        }
+    }
+
+    private void hWorldChange() {
+        this.target = null;
+        hasTargetRotation = false;
     }
 }
 

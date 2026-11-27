@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils;
 
@@ -7,11 +7,10 @@ import dev.openhachimi.config.ConfigLoadManager;
 import dev.openhachimi.event.EventRegistrar;
 import dev.openhachimi.modules.ModuleManager;
 import dev.openhachimi.security.AntiDebug;
-
-import java.io.File;
-
+import dev.openhachimi.utils.ExceptionHandler;
 import dev.openhachimi.utils.render.font.FontManager;
-import net.minecraftforge.eventbus.api.IEventBus;
+import java.io.File;
+import net.neoforged.bus.api.IEventBus;
 
 public class EventDispatcherImpl {
     public static IEventBus originalBus;
@@ -46,8 +45,8 @@ public class EventDispatcherImpl {
                 EventDispatcherImpl.log("Failed to register InternalEventProcessor: " + handlerEx.toString());
             }
             try {
-                InstallHelper.configure(new File("."));
-                InstallHelper.install();
+                ExceptionHandler.configure(new File("."));
+                ExceptionHandler.install();
             }
             catch (Throwable handlerEx) {
                 // empty catch block

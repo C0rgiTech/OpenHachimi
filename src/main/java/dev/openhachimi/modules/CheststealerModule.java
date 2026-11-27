@@ -1,13 +1,15 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.InvmanagerModule;
+import dev.openhachimi.modules.Module;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ListSetting;
-import dev.openhachimi.utils.player.InventoryUtil;
 import dev.openhachimi.utils.MSTimer;
-
+import dev.openhachimi.utils.item.ItemUtil;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
@@ -16,37 +18,29 @@ import java.util.stream.IntStream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemNameBlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.PickaxeItem;
-import net.minecraft.world.item.ShovelItem;
-import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.StemBlock;
 
 public class CheststealerModule
 extends Module {
-    private static final byte[] S_7B181B = new byte[]{1, 42, 39, 49, 54, 17, 54, 39, 35, 46, 39, 48};  // XOR0x42 "ChestStealer"
-    private static final byte[] S_29671DF5 = new byte[]{15, 43, 44, 98, 6, 39, 46, 35, 59};  // XOR0x42 "Min Delay"
-    private static final byte[] S_3EDC963 = new byte[]{6, 39, 46, 35, 59};  // XOR0x42 "Delay"
-    private static final byte[] S_1408091B = new byte[]{1, 46, 45, 49, 39, 98, 6, 39, 46, 35, 59};  // XOR0x42 "Close Delay"
-    private static final byte[] S_5AD0C20E = new byte[]{1, 46, 45, 49, 39, 98, 6, 39, 46, 35, 59, 98, 12, 55, 47, 32, 39, 48};  // XOR0x42 "Close Delay Number"
-    private static final byte[] S_48C74769 = new byte[]{7, 44, 38, 39, 48, 98, 1, 42, 39, 49, 54};  // XOR0x42 "Ender Chest"
-    private static final byte[] S_31E7802D = new byte[]{13, 50, 39, 44, 98, 6, 39, 46, 35, 59};  // XOR0x42 "Open Delay"
-    private static final byte[] S_587EFB54 = new byte[]{33, 45, 44, 54, 35, 43, 44, 39, 48, 108, 33, 42, 39, 49, 54};  // XOR0x42 "container.chest"
-    private static final byte[] S_13FE9445 = new byte[]{33, 45, 44, 54, 35, 43, 44, 39, 48, 108, 33, 42, 39, 49, 54, 6, 45, 55, 32, 46, 39};  // XOR0x42 "container.chestDouble"
-    private static final byte[] S_3DEC40C6 = new byte[]{33, 45, 44, 54, 35, 43, 44, 39, 48, 108, 39, 44, 38, 39, 48, 33, 42, 39, 49, 54};  // XOR0x42 "container.enderchest"
-    private static final byte[] S_3E0F6E1 = new byte[]{1, 42, 39, 49, 54};  // XOR0x42 "Chest"
     private static final MSTimer timer = new MSTimer();
     private static final Random random = new Random();
     private final ListSetting minDelay = new ListSetting("Min Delay", 125, 0, 1000);
@@ -60,6 +54,7 @@ extends Module {
 
     public CheststealerModule() {
         super("ChestStealer", Category.PLAYER);
+        this.subscribeTick(this::hTick);
         this.values.add(this.minDelay);
         this.values.add(this.delay);
         this.values.add(this.closeDelay);
@@ -67,122 +62,7 @@ extends Module {
         this.values.add(this.pickEnderChest);
     }
 
-    public static boolean isWorking() {
-        return !timer.delay(3L);
-    }
-
-    public static boolean isItemUseful(ItemStack stack) {
-        if (stack.isEmpty()) {
-            return false;
-        }
-        if (InventoryUtil.isGodItem(stack) || InventoryUtil.isSharpnessAxe(stack)) {
-            return true;
-        }
-        Item item = stack.getItem();
-        if (item instanceof ArmorItem) {
-            float bestArmor;
-            ArmorItem item2 = (ArmorItem)item;
-            float protection = InventoryUtil.getProtection(stack);
-            return !(protection <= (bestArmor = InventoryUtil.getBestArmorScore(item2.getEquipmentSlot())));
-        }
-        if (stack.getItem() instanceof SwordItem) {
-            float bestDamage;
-            float damage = InventoryUtil.getSwordDamage(stack);
-            return !(damage <= (bestDamage = InventoryUtil.getBestSwordDamage()));
-        }
-        if (stack.getItem() instanceof PickaxeItem) {
-            float bestScore;
-            float score = InventoryUtil.getToolScore(stack);
-            return !(score <= (bestScore = InventoryUtil.getBestPickaxeScore()));
-        }
-        if (stack.getItem() instanceof AxeItem) {
-            float bestScore;
-            float score = InventoryUtil.getToolScore(stack);
-            return !(score <= (bestScore = InventoryUtil.getBestAxeScore()));
-        }
-        if (stack.getItem() instanceof ShovelItem) {
-            float bestScore;
-            float score = InventoryUtil.getToolScore(stack);
-            return !(score <= (bestScore = InventoryUtil.getBestShovelScore()));
-        }
-        if (stack.getItem() instanceof CrossbowItem) {
-            float bestScore;
-            float score = InventoryUtil.getCrossbowScore(stack);
-            return !(score <= (bestScore = InventoryUtil.getBestCrossbowScore()));
-        }
-        if (stack.getItem() instanceof BowItem && InventoryUtil.isPunchBow(stack)) {
-            float bestScore;
-            float score = InventoryUtil.getPunchBowScore(stack);
-            return !(score <= (bestScore = InventoryUtil.getBestPunchBowScore()));
-        }
-        if (stack.getItem() instanceof BowItem && InventoryUtil.isPowerBow(stack)) {
-            float bestScore;
-            float score = InventoryUtil.getPowerBowScore(stack);
-            return !(score <= (bestScore = InventoryUtil.getBestPowerBowScore()));
-        }
-        if (stack.getItem() == Items.COMPASS) {
-            return !InventoryUtil.hasItem(stack.getItem());
-        }
-        if (stack.getItem() == Items.WATER_BUCKET && InventoryUtil.getItemCount(Items.WATER_BUCKET) >= InvmanagerModule.getWaterBucketCount()) {
-            return false;
-        }
-        if (stack.getItem() == Items.LAVA_BUCKET && InventoryUtil.getItemCount(Items.LAVA_BUCKET) >= InvmanagerModule.getLavaBucketCount()) {
-            return false;
-        }
-        if (stack.getItem() instanceof BlockItem && InventoryUtil.isValidStack(stack) && InventoryUtil.getBlockCountInInventory() + stack.getCount() >= InvmanagerModule.getMaxBlockSize()) {
-            return false;
-        }
-        if (stack.getItem() == Items.ARROW && InventoryUtil.getItemCount(Items.ARROW) + stack.getCount() >= InvmanagerModule.getMaxArrowSize()) {
-            return false;
-        }
-        if (stack.getItem() instanceof FishingRodItem && InventoryUtil.getItemCount(Items.FISHING_ROD) >= 1) {
-            return false;
-        }
-        if (stack.getItem() != Items.SNOWBALL && stack.getItem() != Items.EGG || InventoryUtil.getItemCount(Items.SNOWBALL) + InventoryUtil.getItemCount(Items.EGG) + stack.getCount() < InvmanagerModule.getMaxProjectileSize() && InvmanagerModule.shouldKeepProjectile()) {
-            return !(stack.getItem() instanceof ItemNameBlockItem) && InventoryUtil.isCommonItemUseful(stack);
-        }
-        return false;
-    }
-
-    private static boolean isBestItemInChest(ChestMenu menu, ItemStack stack) {
-        if (!InventoryUtil.isGodItem(stack) && !InventoryUtil.isSharpnessAxe(stack)) {
-            for (int i = 0; i < menu.getRowCount() * 9; ++i) {
-                ItemStack checkStack = menu.getSlot(i).getItem();
-                Item item = stack.getItem();
-                if (item instanceof ArmorItem) {
-                    ArmorItem item2 = (ArmorItem)item;
-                    item = checkStack.getItem();
-                    if (item instanceof ArmorItem) {
-                        ArmorItem checkItem = (ArmorItem)item;
-                        if (item2.getEquipmentSlot() != checkItem.getEquipmentSlot() || !(InventoryUtil.getProtection(checkStack) > InventoryUtil.getProtection(stack))) continue;
-                        return false;
-                    }
-                }
-                if (stack.getItem() instanceof SwordItem && checkStack.getItem() instanceof SwordItem) {
-                    if (!(InventoryUtil.getSwordDamage(checkStack) > InventoryUtil.getSwordDamage(stack))) continue;
-                } else if (stack.getItem() instanceof PickaxeItem && checkStack.getItem() instanceof PickaxeItem) {
-                    if (!(InventoryUtil.getToolScore(checkStack) > InventoryUtil.getToolScore(stack))) continue;
-                } else if (stack.getItem() instanceof AxeItem && checkStack.getItem() instanceof AxeItem) {
-                    if (!(InventoryUtil.getToolScore(checkStack) > InventoryUtil.getToolScore(stack))) continue;
-                } else if (!(stack.getItem() instanceof ShovelItem) || !(checkStack.getItem() instanceof ShovelItem) || !(InventoryUtil.getToolScore(checkStack) > InventoryUtil.getToolScore(stack))) continue;
-                return false;
-            }
-            return true;
-        }
-        return true;
-    }
-
-    private boolean isChestEmpty(ChestMenu menu) {
-        for (int i = 0; i < menu.getRowCount() * 9; ++i) {
-            ItemStack item = menu.getSlot(i).getItem();
-            if (item.isEmpty() || !CheststealerModule.isItemUseful(item) || !CheststealerModule.isBestItemInChest(menu, item)) continue;
-            return false;
-        }
-        return true;
-    }
-
-    @Override
-    public void onTick() {
+    private void hTick() {
         Screen currentScreen;
         block3: {
             int nextDelay;
@@ -229,6 +109,151 @@ extends Module {
             }
         }
         this.lastTickScreen = currentScreen;
+    }
+
+    private static boolean isSeedItem(ItemStack stack) {
+        Item item = stack.getItem();
+        if (!(item instanceof BlockItem)) {
+            return false;
+        }
+        Block block = ((BlockItem)item).getBlock();
+        return block instanceof CropBlock || block instanceof StemBlock || block instanceof NetherWartBlock;
+    }
+
+    private static boolean isSword(ItemStack stack) {
+        return stack.is(ItemTags.SWORDS);
+    }
+
+    private static EquipmentSlot armorSlot(ItemStack stack) {
+        Equippable equippable = (Equippable)stack.get(DataComponents.EQUIPPABLE);
+        if (equippable == null) {
+            return null;
+        }
+        EquipmentSlot slot = equippable.slot();
+        if (slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR) {
+            return null;
+        }
+        return ItemUtil.isArmorPiece(stack, slot) ? slot : null;
+    }
+
+    private static boolean isPickaxe(ItemStack stack) {
+        return stack.is(ItemTags.PICKAXES);
+    }
+
+    public static boolean isWorking() {
+        return !timer.delay(3L);
+    }
+
+    private static boolean isShovel(ItemStack stack) {
+        return stack.is(ItemTags.SHOVELS);
+    }
+
+    public static boolean isItemUseful(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (ItemUtil.isGodItem(stack) || ItemUtil.isSharpnessAxe(stack)) {
+            return true;
+        }
+        EquipmentSlot armorSlot = CheststealerModule.armorSlot(stack);
+        if (armorSlot != null) {
+            float bestArmor;
+            float protection = ItemUtil.getProtection(stack);
+            return !(protection <= (bestArmor = ItemUtil.getBestArmorScore(armorSlot)));
+        }
+        if (CheststealerModule.isSword(stack)) {
+            float bestDamage;
+            float damage = ItemUtil.getSwordDamage(stack);
+            return !(damage <= (bestDamage = ItemUtil.getBestSwordDamage()));
+        }
+        if (CheststealerModule.isPickaxe(stack)) {
+            float bestScore;
+            float score = ItemUtil.getToolScore(stack);
+            return !(score <= (bestScore = ItemUtil.getBestPickaxeScore()));
+        }
+        if (stack.getItem() instanceof AxeItem) {
+            float bestScore;
+            float score = ItemUtil.getToolScore(stack);
+            return !(score <= (bestScore = ItemUtil.getBestAxeScore()));
+        }
+        if (CheststealerModule.isShovel(stack)) {
+            float bestScore;
+            float score = ItemUtil.getToolScore(stack);
+            return !(score <= (bestScore = ItemUtil.getBestShovelScore()));
+        }
+        if (stack.getItem() instanceof CrossbowItem) {
+            float bestScore;
+            float score = ItemUtil.getCrossbowScore(stack);
+            return !(score <= (bestScore = ItemUtil.getBestCrossbowScore()));
+        }
+        if (stack.getItem() instanceof BowItem && ItemUtil.isPunchBow(stack)) {
+            float bestScore;
+            float score = ItemUtil.getPunchBowScore(stack);
+            return !(score <= (bestScore = ItemUtil.getBestPunchBowScore()));
+        }
+        if (stack.getItem() instanceof BowItem && ItemUtil.isPowerBow(stack)) {
+            float bestScore;
+            float score = ItemUtil.getPowerBowScore(stack);
+            return !(score <= (bestScore = ItemUtil.getBestPowerBowScore()));
+        }
+        if (stack.getItem() == Items.COMPASS) {
+            return !ItemUtil.hasItem(stack.getItem());
+        }
+        if (stack.getItem() == Items.WATER_BUCKET && ItemUtil.getItemCount(Items.WATER_BUCKET) >= InvmanagerModule.getWaterBucketCount()) {
+            return false;
+        }
+        if (stack.getItem() == Items.LAVA_BUCKET && ItemUtil.getItemCount(Items.LAVA_BUCKET) >= InvmanagerModule.getLavaBucketCount()) {
+            return false;
+        }
+        if (stack.getItem() instanceof BlockItem && ItemUtil.isValidStack(stack) && ItemUtil.getBlockCountInInventory() + stack.getCount() >= InvmanagerModule.getMaxBlockSize()) {
+            return false;
+        }
+        if (stack.getItem() == Items.ARROW && ItemUtil.getItemCount(Items.ARROW) + stack.getCount() >= InvmanagerModule.getMaxArrowSize()) {
+            return false;
+        }
+        if (stack.getItem() instanceof FishingRodItem && ItemUtil.getItemCount(Items.FISHING_ROD) >= 1) {
+            return false;
+        }
+        if (stack.getItem() != Items.SNOWBALL && stack.getItem() != Items.EGG || ItemUtil.getItemCount(Items.SNOWBALL) + ItemUtil.getItemCount(Items.EGG) + stack.getCount() < InvmanagerModule.getMaxProjectileSize() && InvmanagerModule.shouldKeepProjectile()) {
+            return !CheststealerModule.isSeedItem(stack) && ItemUtil.isCommonItemUseful(stack);
+        }
+        return false;
+    }
+
+    private static boolean isBestItemInChest(ChestMenu menu, ItemStack stack) {
+        if (!ItemUtil.isGodItem(stack) && !ItemUtil.isSharpnessAxe(stack)) {
+            for (int i = 0; i < menu.getRowCount() * 9; ++i) {
+                boolean better;
+                EquipmentSlot checkSlot;
+                ItemStack checkStack = menu.getSlot(i).getItem();
+                EquipmentSlot stackSlot = CheststealerModule.armorSlot(stack);
+                if (stackSlot != null && (checkSlot = CheststealerModule.armorSlot(checkStack)) != null && stackSlot == checkSlot && ItemUtil.getProtection(checkStack) > ItemUtil.getProtection(stack)) {
+                    return false;
+                }
+                if (CheststealerModule.isSword(stack) && CheststealerModule.isSword(checkStack)) {
+                    better = ItemUtil.getSwordDamage(checkStack) > ItemUtil.getSwordDamage(stack);
+                } else if (CheststealerModule.isPickaxe(stack) && CheststealerModule.isPickaxe(checkStack)) {
+                    better = ItemUtil.getToolScore(checkStack) > ItemUtil.getToolScore(stack);
+                } else if (stack.getItem() instanceof AxeItem && checkStack.getItem() instanceof AxeItem) {
+                    better = ItemUtil.getToolScore(checkStack) > ItemUtil.getToolScore(stack);
+                } else {
+                    boolean bl = better = CheststealerModule.isShovel(stack) && CheststealerModule.isShovel(checkStack) && ItemUtil.getToolScore(checkStack) > ItemUtil.getToolScore(stack);
+                }
+                if (!better) continue;
+                return false;
+            }
+            return true;
+        }
+        return true;
+    }
+
+    private boolean isChestEmpty(ChestMenu menu) {
+        for (int i = 0; i < menu.getRowCount() * 9; ++i) {
+            ItemStack item = menu.getSlot(i).getItem();
+            if (item.isEmpty() || !CheststealerModule.isItemUseful(item) || !CheststealerModule.isBestItemInChest(menu, item)) continue;
+            return false;
+        }
+        return true;
     }
 }
 

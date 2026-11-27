@@ -1,18 +1,25 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
 import dev.openhachimi.event.EventRegistrar;
+import dev.openhachimi.modules.AntibotModule;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.FriendModule;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.ScaffoldModule;
+import dev.openhachimi.modules.TeamsModule;
+import dev.openhachimi.modules.VelocityModule;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.ListSetting;
 import dev.openhachimi.settings.ModeSetting;
 import dev.openhachimi.settings.NumberSetting;
-import dev.openhachimi.utils.rotation.Rotation;
-import dev.openhachimi.utils.player.RaytraceUtil2;
 import dev.openhachimi.utils.MSTimer;
+import dev.openhachimi.utils.player.PlayerPhaseContext;
+import dev.openhachimi.utils.player.RaytraceUtil2;
+import dev.openhachimi.utils.rotation.Rotation;
 import dev.openhachimi.utils.rotation.RotationUtil;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -25,33 +32,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.event.TickEvent;
 
 public class KillauraModule
 extends Module {
-    private static final byte[] S_5FC31201 = new byte[]{9, 43, 46, 46, 3, 55, 48, 35};  // XOR0x42 "KillAura"
-    private static final byte[] S_45CD5992 = new byte[]{18, 46, 35, 59, 39, 48, 49};  // XOR0x42 "Players"
-    private static final byte[] S_24AD93 = new byte[]{15, 45, 32, 49};  // XOR0x42 "Mobs"
-    private static final byte[] S_3024C9D7 = new byte[]{3, 44, 43, 47, 35, 46, 49};  // XOR0x42 "Animals"
-    private static final byte[] S_794C57CD = new byte[]{20, 43, 46, 46, 35, 37, 39, 48, 49};  // XOR0x42 "Villagers"
-    private static final byte[] S_7D884A49 = new byte[]{10, 43, 54, 98, 49, 39, 46, 39, 33, 54};  // XOR0x42 "Hit select"
-    private static final byte[] S_10586 = new byte[]{1, 18, 17};  // XOR0x42 "CPS"
-    private static final byte[] S_3D21E82 = new byte[]{3, 43, 47, 98, 48, 35, 44, 37, 39};  // XOR0x42 "Aim range"
-    private static final byte[] S_110AD = new byte[]{4, 13, 20};  // XOR0x42 "FOV"
-    private static final byte[] S_2F0DD945 = new byte[]{16, 45, 54, 35, 54, 43, 45, 44, 98, 49, 50, 39, 39, 38};  // XOR0x42 "Rotation speed"
-    private static final byte[] S_24ADC3 = new byte[]{15, 45, 38, 39};  // XOR0x42 "Mode"
-    private static final byte[] S_139D7068 = new byte[]{17, 43, 44, 37, 46, 39};  // XOR0x42 "Single"
-    private static final byte[] S_1460A354 = new byte[]{17, 53, 43, 54, 33, 42};  // XOR0x42 "Switch"
-    private static final byte[] S_7BF1A1B7 = new byte[]{17, 53, 43, 54, 33, 42, 98, 38, 39, 46, 35, 59};  // XOR0x42 "Switch delay"
-    private static final byte[] S_3E62DDC4 = new byte[]{18, 48, 43, 45, 48, 43, 54, 59};  // XOR0x42 "Priority"
-    private static final byte[] S_99EE7C = new byte[]{10, 39, 35, 46, 54, 42};  // XOR0x42 "Health"
-    private static final byte[] S_1148D = new byte[]{4, 45, 20};  // XOR0x42 "FoV"
-    private static final byte[] S_4B1491D = new byte[]{16, 35, 44, 37, 39};  // XOR0x42 "Range"
-    private static final byte[] S_252358 = new byte[]{12, 45, 44, 39};  // XOR0x42 "None"
     public static KillauraModule INSTANCE;
     public static boolean hasTargetRotation;
     public static float targetYaw;
@@ -77,6 +64,9 @@ extends Module {
 
     public KillauraModule() {
         super("KillAura", Category.COMBAT);
+        this.subscribePlayerTick(this::hPlayerTick);
+        this.subscribeRender2D(this::hRender2D);
+        this.subscribeTick(this::hTick);
         INSTANCE = this;
         this.values.add(this.players);
         this.values.add(this.mobs);
@@ -98,38 +88,6 @@ extends Module {
         targetPitch = 0.0f;
     }
 
-    public boolean isValidTarget(Entity entity) {
-        if (!(entity instanceof LivingEntity)) {
-            return false;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (entity == mc.player) {
-            return false;
-        }
-        if (AntibotModule.isBot(entity)) {
-            return false;
-        }
-        if (TeamsModule.isSameTeam(entity)) {
-            return false;
-        }
-        if (FriendModule.isFriend(entity)) {
-            return false;
-        }
-        if (entity instanceof Player) {
-            return (Boolean)this.players.get();
-        }
-        if (entity instanceof Monster) {
-            return (Boolean)this.mobs.get();
-        }
-        if (entity instanceof Animal) {
-            return (Boolean)this.animals.get();
-        }
-        if (entity instanceof Villager) {
-            return (Boolean)this.villagers.get();
-        }
-        return (Boolean)this.mobs.get();
-    }
-
     @Override
     public void onDisable() {
         targets = null;
@@ -139,37 +97,7 @@ extends Module {
         super.onDisable();
     }
 
-    @Override
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return;
-        }
-        while (this.attacks > 0) {
-            Entity hit;
-            HitResult hitResult;
-            --this.attacks;
-            if (mc.player.isUsingItem()) {
-                return;
-            }
-            Rotation rot = new Rotation(mc.player.getYRot(), mc.player.getXRot());
-            if (hasTargetRotation) {
-                rot = new Rotation(targetYaw, targetPitch);
-            }
-            if ((hitResult = RaytraceUtil2.rayCast(rot, 3.0)) instanceof EntityHitResult && (hit = ((EntityHitResult)hitResult).getEntity()) != null && this.isValidTarget(hit)) {
-                mc.player.setSprinting(EventRegistrar.lastSprint && mc.player.isSprinting());
-                mc.gameMode.attack((Player)mc.player, hit);
-            }
-            mc.player.swing(InteractionHand.MAIN_HAND);
-            mc.player.resetAttackStrengthTicker();
-        }
-    }
-
-    @Override
-    public void onTick() {
+    private void hTick() {
         Entity target;
         final Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
@@ -261,14 +189,73 @@ extends Module {
         }
     }
 
-    @Override
-    public void onRender2D(GuiGraphics g, float partialTick) {
+    private void hRender2D(GuiGraphics g, float partialTick) {
         long delay;
         long time;
         Minecraft mc = Minecraft.getInstance();
         if (targets != null && !targets.isEmpty() && !((Boolean)this.hitSel.get()).booleanValue() && (time = System.currentTimeMillis()) - this.lastAttackTime >= (delay = (long)(1000.0 / Math.max(0.01, ThreadLocalRandom.current().nextGaussian(((Integer)this.cps.get()).intValue(), 5.0))))) {
             ++this.attacks;
             this.lastAttackTime = time;
+        }
+    }
+
+    public boolean isValidTarget(Entity entity) {
+        if (!(entity instanceof LivingEntity)) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (entity == mc.player) {
+            return false;
+        }
+        if (AntibotModule.isBot(entity)) {
+            return false;
+        }
+        if (TeamsModule.isSameTeam(entity)) {
+            return false;
+        }
+        if (FriendModule.isFriend(entity)) {
+            return false;
+        }
+        if (entity instanceof Player) {
+            return (Boolean)this.players.get();
+        }
+        if (entity instanceof Monster) {
+            return (Boolean)this.mobs.get();
+        }
+        if (entity instanceof Animal) {
+            return (Boolean)this.animals.get();
+        }
+        if (entity instanceof Villager) {
+            return (Boolean)this.villagers.get();
+        }
+        return (Boolean)this.mobs.get();
+    }
+
+    private void hPlayerTick(PlayerPhaseContext event) {
+        if (event.phase != PlayerPhaseContext.Phase.START) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        while (this.attacks > 0) {
+            Entity hit;
+            HitResult hitResult;
+            --this.attacks;
+            if (mc.player.isUsingItem()) {
+                return;
+            }
+            Rotation rot = new Rotation(mc.player.getYRot(), mc.player.getXRot());
+            if (hasTargetRotation) {
+                rot = new Rotation(targetYaw, targetPitch);
+            }
+            if ((hitResult = RaytraceUtil2.rayCast(rot, 3.0)) instanceof EntityHitResult && (hit = ((EntityHitResult)hitResult).getEntity()) != null && this.isValidTarget(hit)) {
+                mc.player.setSprinting(EventRegistrar.lastSprint && mc.player.isSprinting());
+                mc.gameMode.attack((Player)mc.player, hit);
+            }
+            mc.player.swing(InteractionHand.MAIN_HAND);
+            mc.player.resetAttackStrengthTicker();
         }
     }
 }

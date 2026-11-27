@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.rotation;
 
@@ -9,14 +9,14 @@ import dev.openhachimi.modules.AutowebModule;
 import dev.openhachimi.modules.CrystalauraModule;
 import dev.openhachimi.modules.KillauraModule;
 import dev.openhachimi.modules.MidpearlModule;
+import dev.openhachimi.modules.ModuleManager;
 import dev.openhachimi.modules.ScaffoldModule;
 import dev.openhachimi.modules.VelocityModule;
-import dev.openhachimi.modules.ModuleManager;
 import dev.openhachimi.utils.player.MoveUtil;
-
+import dev.openhachimi.utils.rotation.Rotation;
 import java.lang.reflect.Field;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
@@ -64,23 +64,6 @@ public final class RotationManager {
         RotationManager.disableInteractionIfNeeded();
     }
 
-    private static void applyRenderOnly() {
-        Minecraft mc = Minecraft.getInstance();
-        renderInit = false;
-    }
-
-    private static boolean anglesClose(float a, float b) {
-        return Math.abs(Mth.wrapDegrees((float)(a - b))) < 0.05f;
-    }
-
-    public static float getCameraYaw() {
-        if (spoofActive) {
-            return cameraYaw;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        return mc.player != null ? mc.player.getYRot() : 0.0f;
-    }
-
     private static void applySpoof() {
         if (!isRotating) {
             RotationManager.restoreCameraIfNeeded();
@@ -103,8 +86,151 @@ public final class RotationManager {
         player.setYRot(targetYaw);
     }
 
+    public static Rotation getRotation() {
+        if (isRotating) {
+            return new Rotation(targetYaw, targetPitch);
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            return new Rotation(mc.player.getYRot(), mc.player.getXRot());
+        }
+        return new Rotation(0.0f, 0.0f);
+    }
+
+    public static void beginTick() {
+        sentLookThisTick = false;
+        sentMoveThisTick = false;
+        RotationManager.restoreCameraIfNeeded();
+        RotationManager.pullTargets();
+        RotationManager.applyRenderOnly();
+    }
+
+    public static void onPostTick() {
+        RotationManager.restoreCameraIfNeeded();
+        RotationManager.applyRenderOnly();
+    }
+
+    public static void fixInput(ClientInput input) {
+        if (!isRotating || input == null) {
+            return;
+        }
+        MoveUtil.fixMovement(input, targetYaw);
+    }
+
+    public static boolean onOutgoingPacket(Object packet) {
+        return false;
+    }
+
+    public static void onIncomingPacket(Object packet) {
+    }
+
+    public static Object transformOutgoing(Object packet) {
+        if (!(packet instanceof ServerboundMovePlayerPacket)) {
+            return packet;
+        }
+        ServerboundMovePlayerPacket move = (ServerboundMovePlayerPacket)packet;
+        sentMoveThisTick = true;
+        if (isRotating || spoofActive) {
+            float yaw = targetYaw;
+            float pitch = targetPitch;
+            if (move.hasRotation()) {
+                if (sentLookThisTick && !move.hasPosition()) {
+                    return null;
+                }
+                if (hasLastSent && RotationManager.anglesClose(yaw, lastSentYaw) && RotationManager.anglesClose(pitch, lastSentPitch)) {
+                    if (move.hasPosition()) {
+                        return new ServerboundMovePlayerPacket.Pos(move.getX(0.0), move.getY(0.0), move.getZ(0.0), move.isOnGround(), move.horizontalCollision());
+                    }
+                    return null;
+                }
+                ServerboundMovePlayerPacket replaced = move.hasPosition() ? new ServerboundMovePlayerPacket.PosRot(move.getX(0.0), move.getY(0.0), move.getZ(0.0), yaw, pitch, move.isOnGround(), move.horizontalCollision()) : new ServerboundMovePlayerPacket.Rot(yaw, pitch, move.isOnGround(), move.horizontalCollision());
+                lastSentYaw = yaw;
+                lastSentPitch = pitch;
+                hasLastSent = true;
+                sentLookThisTick = true;
+                return replaced;
+            }
+            if (move.hasPosition() && !RotationManager.hasServerLook()) {
+                Minecraft mc = Minecraft.getInstance();
+                LocalPlayer player = mc.player;
+                if (player == null) {
+                    return packet;
+                }
+                ServerboundMovePlayerPacket.PosRot replaced = new ServerboundMovePlayerPacket.PosRot(move.getX(player.getX()), move.getY(player.getY()), move.getZ(player.getZ()), yaw, pitch, move.isOnGround(), move.horizontalCollision());
+                lastSentYaw = yaw;
+                lastSentPitch = pitch;
+                hasLastSent = true;
+                sentLookThisTick = true;
+                return replaced;
+            }
+            return packet;
+        }
+        if (move.hasRotation()) {
+            float moveYaw = move.getYRot(lastSentYaw);
+            float movePitch = move.getXRot(lastSentPitch);
+            ServerboundMovePlayerPacket replaced = move.hasPosition() ? new ServerboundMovePlayerPacket.PosRot(move.getX(0.0), move.getY(0.0), move.getZ(0.0), moveYaw, movePitch, move.isOnGround(), move.horizontalCollision()) : new ServerboundMovePlayerPacket.Rot(moveYaw, movePitch, move.isOnGround(), move.horizontalCollision());
+            lastSentYaw = moveYaw;
+            lastSentPitch = movePitch;
+            hasLastSent = true;
+            return replaced;
+        }
+        return packet;
+    }
+
+    public static void onPlayerTickEnd() {
+        RotationManager.applyRenderOnly();
+    }
+
+    public static void onPlayerTickStart() {
+        RotationManager.pullTargets();
+        RotationManager.applySpoof();
+    }
+
+    public static Rotation getLastRotation() {
+        if (hasLastSent) {
+            return new Rotation(lastSentYaw, lastSentPitch);
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            return new Rotation(mc.player.getYRot(), mc.player.getXRot());
+        }
+        return new Rotation(0.0f, 0.0f);
+    }
+
+    public static boolean isSpoofActive() {
+        return spoofActive;
+    }
+
     public static boolean hasServerLook() {
         return hasLastSent && RotationManager.anglesClose(lastSentYaw, targetYaw) && RotationManager.anglesClose(lastSentPitch, targetPitch);
+    }
+
+    private static void disableInteractionIfNeeded() {
+        if (!isRotating) {
+            return;
+        }
+        ScaffoldModule scaffold = ModuleManager.getModule(ScaffoldModule.class);
+        if (scaffold != null && scaffold.enabled) {
+            return;
+        }
+        if (AutosoupModule.ownsInteractionKeys()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        while (mc.options.keyUse.consumeClick()) {
+        }
+        mc.options.keyUse.setDown(false);
+        while (mc.options.keyAttack.consumeClick()) {
+        }
+        mc.options.keyAttack.setDown(false);
+    }
+
+    public static boolean hasSentMoveThisTick() {
+        return sentMoveThisTick;
+    }
+
+    private static boolean anglesClose(float a, float b) {
+        return Math.abs(Mth.wrapDegrees((float)(a - b))) < 0.05f;
     }
 
     private static void pullTargets() {
@@ -151,61 +277,24 @@ public final class RotationManager {
         }
     }
 
-    public static boolean isSpoofActive() {
-        return spoofActive;
-    }
-
-    public static Rotation getLastRotation() {
-        if (hasLastSent) {
-            return new Rotation(lastSentYaw, lastSentPitch);
-        }
+    private static void applyRenderOnly() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            return new Rotation(mc.player.getYRot(), mc.player.getXRot());
-        }
-        return new Rotation(0.0f, 0.0f);
-    }
-
-    public static Rotation getRotation() {
-        if (isRotating) {
-            return new Rotation(targetYaw, targetPitch);
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            return new Rotation(mc.player.getYRot(), mc.player.getXRot());
-        }
-        return new Rotation(0.0f, 0.0f);
+        renderInit = false;
     }
 
     public static void ensureLookBeforeAction() {
-    }
-
-    public static boolean hasSentMoveThisTick() {
-        return sentMoveThisTick;
     }
 
     public static boolean hasSentLookThisTick() {
         return sentLookThisTick;
     }
 
-    private static void disableInteractionIfNeeded() {
-        if (!isRotating) {
-            return;
-        }
-        ScaffoldModule scaffold = ModuleManager.getModule(ScaffoldModule.class);
-        if (scaffold != null && scaffold.enabled) {
-            return;
-        }
-        if (AutosoupModule.ownsInteractionKeys()) {
-            return;
+    public static float getCameraYaw() {
+        if (spoofActive) {
+            return cameraYaw;
         }
         Minecraft mc = Minecraft.getInstance();
-        while (mc.options.keyUse.consumeClick()) {
-        }
-        mc.options.keyUse.setDown(false);
-        while (mc.options.keyAttack.consumeClick()) {
-        }
-        mc.options.keyAttack.setDown(false);
+        return mc.player != null ? mc.player.getYRot() : 0.0f;
     }
 
     private static void restoreCameraIfNeeded() {
@@ -220,95 +309,6 @@ public final class RotationManager {
             lastCamYaw = cameraYaw;
         }
         spoofActive = false;
-    }
-
-    public static void beginTick() {
-        sentLookThisTick = false;
-        sentMoveThisTick = false;
-        RotationManager.restoreCameraIfNeeded();
-        RotationManager.pullTargets();
-        RotationManager.applyRenderOnly();
-    }
-
-    public static void onPostTick() {
-        RotationManager.restoreCameraIfNeeded();
-        RotationManager.applyRenderOnly();
-    }
-
-    public static Object transformOutgoing(Object packet) {
-        if (!(packet instanceof ServerboundMovePlayerPacket)) {
-            return packet;
-        }
-        ServerboundMovePlayerPacket move = (ServerboundMovePlayerPacket)packet;
-        sentMoveThisTick = true;
-        if (isRotating || spoofActive) {
-            float yaw = targetYaw;
-            float pitch = targetPitch;
-            if (move.hasRotation()) {
-                if (sentLookThisTick && !move.hasPosition()) {
-                    return null;
-                }
-                if (hasLastSent && RotationManager.anglesClose(yaw, lastSentYaw) && RotationManager.anglesClose(pitch, lastSentPitch)) {
-                    if (move.hasPosition()) {
-                        return new ServerboundMovePlayerPacket.Pos(move.getX(0.0), move.getY(0.0), move.getZ(0.0), move.isOnGround());
-                    }
-                    return null;
-                }
-                ServerboundMovePlayerPacket replaced = move.hasPosition() ? new ServerboundMovePlayerPacket.PosRot(move.getX(0.0), move.getY(0.0), move.getZ(0.0), yaw, pitch, move.isOnGround()) : new ServerboundMovePlayerPacket.Rot(yaw, pitch, move.isOnGround());
-                lastSentYaw = yaw;
-                lastSentPitch = pitch;
-                hasLastSent = true;
-                sentLookThisTick = true;
-                return replaced;
-            }
-            if (move.hasPosition() && !RotationManager.hasServerLook()) {
-                Minecraft mc = Minecraft.getInstance();
-                LocalPlayer player = mc.player;
-                if (player == null) {
-                    return packet;
-                }
-                ServerboundMovePlayerPacket.PosRot replaced = new ServerboundMovePlayerPacket.PosRot(move.getX(player.getX()), move.getY(player.getY()), move.getZ(player.getZ()), yaw, pitch, move.isOnGround());
-                lastSentYaw = yaw;
-                lastSentPitch = pitch;
-                hasLastSent = true;
-                sentLookThisTick = true;
-                return replaced;
-            }
-            return packet;
-        }
-        if (move.hasRotation()) {
-            float moveYaw = move.getYRot(lastSentYaw);
-            float movePitch = move.getXRot(lastSentPitch);
-            ServerboundMovePlayerPacket replaced = move.hasPosition() ? new ServerboundMovePlayerPacket.PosRot(move.getX(0.0), move.getY(0.0), move.getZ(0.0), moveYaw, movePitch, move.isOnGround()) : new ServerboundMovePlayerPacket.Rot(moveYaw, movePitch, move.isOnGround());
-            lastSentYaw = moveYaw;
-            lastSentPitch = movePitch;
-            hasLastSent = true;
-            return replaced;
-        }
-        return packet;
-    }
-
-    public static void onPlayerTickStart() {
-        RotationManager.pullTargets();
-        RotationManager.applySpoof();
-    }
-
-    public static void fixInput(Input input) {
-        if (!isRotating || input == null) {
-            return;
-        }
-        MoveUtil.fixMovement(input, targetYaw);
-    }
-
-    public static void onPlayerTickEnd() {
-        RotationManager.applyRenderOnly();
-    }
-
-    public static void onIncomingPacket(Object packet) {
-    }
-
-    public static boolean onOutgoingPacket(Object packet) {
-        return false;
     }
 }
 

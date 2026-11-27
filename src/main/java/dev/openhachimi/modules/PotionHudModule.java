@@ -1,15 +1,16 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
-import dev.openhachimi.settings.ListSetting;
-import dev.openhachimi.utils.render.shader.Shader;
-import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.hud.DraggedHUDManager;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.settings.ListSetting;
+import dev.openhachimi.utils.render.RenderContext;
+import dev.openhachimi.utils.render.WorldRenderUtil;
+import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.utils.render.font.FontManager;
-
-import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -18,6 +19,7 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
@@ -25,16 +27,6 @@ import org.lwjgl.glfw.GLFW;
 
 public class PotionHudModule
 extends Module {
-    private static final byte[] S_289DC8EA = new byte[]{18, 45, 54, 43, 45, 44, 98, 10, 23, 6};  // XOR0x42 "Potion HUD"
-    private static final byte[] S_58 = new byte[]{26};
-    private static final byte[] S_59 = new byte[]{27};
-    private static final byte[] S_151E9E45 = new byte[]{22, 39, 58, 54, 98, 26};  // XOR0x42 "Text X"
-    private static final byte[] S_49 = new byte[]{11};
-    private static final byte[] S_920 = new byte[]{11, 11};  // XOR0x42 "II"
-    private static final byte[] S_11B29 = new byte[]{11, 11, 11};  // XOR0x42 "III"
-    private static final byte[] S_92D = new byte[]{11, 20};  // XOR0x42 "IV"
-    private static final byte[] S_56 = new byte[]{20};
-    private static final byte[] S_221E = new byte[]{(byte)160, (byte)202, (byte)220};
     private static final float SPACING = 2.0f;
     private static final float ENTRY_HEIGHT = 18.0f;
     private static final float RADIUS = 4.5f;
@@ -54,21 +46,9 @@ extends Module {
     private final List<EffectEntry> entries = new ArrayList<EffectEntry>();
     private static final DraggedHUDManager.Draggable OWNER = new DraggedHUDManager.Draggable(){};
 
-    private static float ease(int easing, float t) {
-        switch (easing) {
-            case 1: {
-                float inv = 1.0f - t;
-                return 1.0f - inv * inv * inv;
-            }
-            case 2: {
-                return t * t * t;
-            }
-        }
-        return (float)Math.sin((double)t * 1.5707963267948966);
-    }
-
     public PotionHudModule() {
         super("Potion HUD", Category.RENDER);
+        this.subscribeRender2D(this::hRender2D);
         this.posX.setVisible(new Supplier<Boolean>(){
 
             @Override
@@ -92,19 +72,75 @@ extends Module {
         return System.nanoTime() / 1000000L;
     }
 
-    private static int argb(int alpha, int red, int green, int blue) {
-        int a = Math.max(0, Math.min(255, alpha));
-        int r = Math.max(0, Math.min(255, red));
-        int g = Math.max(0, Math.min(255, green));
-        int b = Math.max(0, Math.min(255, blue));
-        return a << 24 | r << 16 | g << 8 | b;
+    private static float ease(int easing, float t) {
+        switch (easing) {
+            case 1: {
+                float inv = 1.0f - t;
+                return 1.0f - inv * inv * inv;
+            }
+            case 2: {
+                return t * t * t;
+            }
+        }
+        return (float)Math.sin((double)t * 1.5707963267948966);
+    }
+
+    @Override
+    public void onEnable() {
+        this.entries.clear();
+    }
+
+    private void hRender2D(GuiGraphics graphics, float partialTick) {
+        try {
+            this.render(graphics);
+        }
+        catch (Throwable throwable) {
+            this.entries.clear();
+        }
+    }
+
+    private static float[] handleDrag(Minecraft mc, float x, float y, float width, float height) {
+        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
+        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
+        boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().handle(), (int)0) == 1;
+        DraggedHUDManager.updateMouse(mouseX, mouseY, mouseDown);
+        DraggedHUDManager.offer(OWNER, x - 5.0f, y - 5.0f, width + 10.0f, height + 10.0f);
+        if (!DraggedHUDManager.isActive(OWNER)) {
+            return new float[]{x, y};
+        }
+        return new float[]{(float)mouseX - DraggedHUDManager.grabOffsetX(), (float)mouseY - DraggedHUDManager.grabOffsetY()};
+    }
+
+    private static void fillRadii(GuiGraphics graphics, float fx, float fy, float fw, float fh, float topLeft, float topRight, float bottomRight, float bottomLeft, int color) {
+        if (fw <= 0.0f || fh <= 0.0f || color >>> 24 == 0) {
+            return;
+        }
+        if (topLeft <= 0.0f && topRight <= 0.0f && bottomRight <= 0.0f && bottomLeft <= 0.0f) {
+            graphics.fill(Math.round(fx), Math.round(fy), Math.round(fx + fw), Math.round(fy + fh), color);
+            return;
+        }
+        WorldRenderUtil.corners(RenderContext.matrix(), fx, fy, fw, fh, topLeft, topRight, bottomRight, bottomLeft, color);
+    }
+
+    private static void drawText(GuiGraphics graphics, Font font, float scale, String text, float x, float y, int color) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        if (FontManager.drawExact(graphics, font, text, x, y, color, false, scale)) {
+            return;
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(scale, scale);
+        font.drawString(graphics, text, 0.0, 0.0, color, false);
+        graphics.pose().popMatrix();
     }
 
     private static String formatDuration(MobEffectInstance instance) {
         if (instance.isInfiniteDuration() || instance.getDuration() > 72000) {
-            return "∞";
+            return "\u221e";
         }
-        return MobEffectUtil.formatDuration((MobEffectInstance)instance, (float)1.0f).getString();
+        return MobEffectUtil.formatDuration((MobEffectInstance)instance, (float)1.0f, (float)20.0f).getString();
     }
 
     private void render(GuiGraphics graphics) {
@@ -180,7 +216,7 @@ extends Module {
             float entryY = originY + entry4.layoutY;
             float rowHeight = entry4.animWidth;
             float totalWidth = entry4.totalWidth;
-            int effectColor = PotionHudModule.effectColor(entry4.instance.getEffect());
+            int effectColor = PotionHudModule.effectColor((Holder<MobEffect>)entry4.instance.getEffect());
             int red = effectColor >> 16 & 0xFF;
             int green = effectColor >> 8 & 0xFF;
             int blue = effectColor & 0xFF;
@@ -210,24 +246,14 @@ extends Module {
             float nameY = entryY + (rowHeight - nameHeight) / 2.0f;
             PotionHudModule.drawText(graphics, nameFont, nameScale, entry4.name, nameX, nameY, PotionHudModule.argb(textAlpha, 255, 255, 255));
         }
-        graphics.flush();
     }
 
-    private static float[] handleDrag(Minecraft mc, float x, float y, float width, float height) {
-        double mouseX = mc.mouseHandler.xpos() * (double)mc.getWindow().getGuiScaledWidth() / (double)mc.getWindow().getScreenWidth();
-        double mouseY = mc.mouseHandler.ypos() * (double)mc.getWindow().getGuiScaledHeight() / (double)mc.getWindow().getScreenHeight();
-        boolean mouseDown = GLFW.glfwGetMouseButton((long)mc.getWindow().getWindow(), (int)0) == 1;
-        DraggedHUDManager.updateMouse(mouseX, mouseY, mouseDown);
-        DraggedHUDManager.offer(OWNER, x - 5.0f, y - 5.0f, width + 10.0f, height + 10.0f);
-        if (!DraggedHUDManager.isActive(OWNER)) {
-            return new float[]{x, y};
-        }
-        return new float[]{(float)mouseX - DraggedHUDManager.grabOffsetX(), (float)mouseY - DraggedHUDManager.grabOffsetY()};
-    }
-
-    @Override
-    public void onEnable() {
-        this.entries.clear();
+    private static int argb(int alpha, int red, int green, int blue) {
+        int a = Math.max(0, Math.min(255, alpha));
+        int r = Math.max(0, Math.min(255, red));
+        int g = Math.max(0, Math.min(255, green));
+        int b = Math.max(0, Math.min(255, blue));
+        return a << 24 | r << 16 | g << 8 | b;
     }
 
     private static String formatAmplifier(int amplifier) {
@@ -249,6 +275,37 @@ extends Module {
             }
         }
         return String.valueOf(amplifier);
+    }
+
+    private void syncEntries(Collection<MobEffectInstance> active) {
+        for (EffectEntry entry : this.entries) {
+            boolean stillActive = false;
+            for (MobEffectInstance instance : active) {
+                if (!instance.getEffect().equals((Object)entry.instance.getEffect())) continue;
+                stillActive = true;
+                break;
+            }
+            if (stillActive) continue;
+            entry.startRemove();
+        }
+        for (MobEffectInstance instance : active) {
+            EffectEntry existing = null;
+            for (EffectEntry entry : this.entries) {
+                if (entry.removing || !entry.instance.getEffect().equals((Object)instance.getEffect())) continue;
+                existing = entry;
+                break;
+            }
+            if (existing == null) {
+                this.entries.add(new EffectEntry(instance));
+                continue;
+            }
+            existing.updateEffect(instance);
+        }
+    }
+
+    private static int effectColor(Holder<MobEffect> effect) {
+        int color = ((MobEffect)effect.value()).getColor();
+        return color != 0 ? color : 3376639;
     }
 
     private static void fillRadiiStepped(GuiGraphics graphics, float fx, float fy, float fw, float fh, float topLeft, float topRight, float bottomRight, float bottomLeft, int color) {
@@ -294,74 +351,6 @@ extends Module {
         }
     }
 
-    private static int effectColor(MobEffect effect) {
-        int color = effect.getColor();
-        return color != 0 ? color : 3376639;
-    }
-
-    private static void drawText(GuiGraphics graphics, Font font, float scale, String text, float x, float y, int color) {
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        if (FontManager.drawExact(graphics, font, text, x, y, color, false, scale)) {
-            return;
-        }
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(x, y, 0.0f);
-        pose.scale(scale, scale, 1.0f);
-        font.drawString(graphics, text, 0.0, 0.0, color, false);
-        pose.popPose();
-    }
-
-    private void syncEntries(Collection<MobEffectInstance> active) {
-        for (EffectEntry entry : this.entries) {
-            boolean stillActive = false;
-            for (MobEffectInstance instance : active) {
-                if (instance.getEffect() != entry.instance.getEffect()) continue;
-                stillActive = true;
-                break;
-            }
-            if (stillActive) continue;
-            entry.startRemove();
-        }
-        for (MobEffectInstance instance : active) {
-            EffectEntry existing = null;
-            for (EffectEntry entry : this.entries) {
-                if (entry.removing || entry.instance.getEffect() != instance.getEffect()) continue;
-                existing = entry;
-                break;
-            }
-            if (existing == null) {
-                this.entries.add(new EffectEntry(instance));
-                continue;
-            }
-            existing.updateEffect(instance);
-        }
-    }
-
-    private static void fillRadii(GuiGraphics graphics, float fx, float fy, float fw, float fh, float topLeft, float topRight, float bottomRight, float bottomLeft, int color) {
-        if (fw <= 0.0f || fh <= 0.0f || color >>> 24 == 0) {
-            return;
-        }
-        if (topLeft <= 0.0f && topRight <= 0.0f && bottomRight <= 0.0f && bottomLeft <= 0.0f) {
-            graphics.fill(Math.round(fx), Math.round(fy), Math.round(fx + fw), Math.round(fy + fh), color);
-            return;
-        }
-        graphics.flush();
-        Shader.corners(graphics.pose().last().pose(), fx, fy, fw, fh, topLeft, topRight, bottomRight, bottomLeft, color);
-    }
-
-    @Override
-    public void onRender2D(GuiGraphics graphics, float partialTick) {
-        try {
-            this.render(graphics);
-        }
-        catch (Throwable throwable) {
-            this.entries.clear();
-        }
-    }
-
     private static final class EffectEntry {
         private final Anim fadeAnim = new Anim();
         private final Anim heightAnim = new Anim();
@@ -379,12 +368,6 @@ extends Module {
         private float animHeight;
         private float animWidth;
 
-        void refresh() {
-            this.name = this.instance.getEffect().getDisplayName().getString();
-            this.time = PotionHudModule.formatDuration(this.instance);
-            this.amplifier = PotionHudModule.formatAmplifier(this.instance.getAmplifier() + 1);
-        }
-
         EffectEntry(MobEffectInstance instance) {
             this.instance = instance;
             this.originalDuration = instance.getDuration();
@@ -397,28 +380,21 @@ extends Module {
             this.fadeAnim.tick();
             this.heightAnim.tick();
             this.widthAnim.tick();
-            if (!this.instance.getEffect().isInstantenous()) {
+            if (!((MobEffect)this.instance.getEffect().value()).isInstantenous()) {
                 this.refresh();
             }
+        }
+
+        void refresh() {
+            this.name = ((MobEffect)this.instance.getEffect().value()).getDisplayName().getString();
+            this.time = PotionHudModule.formatDuration(this.instance);
+            this.amplifier = PotionHudModule.formatAmplifier(this.instance.getAmplifier() + 1);
         }
 
         void show(float targetHeight) {
             this.rowHeight = targetHeight;
             this.heightAnim.animate(1.0f, 0.3f, 1);
             this.widthAnim.animate(targetHeight, 0.3f, 1);
-        }
-
-        void startRemove() {
-            if (this.removing) {
-                return;
-            }
-            this.removing = true;
-            this.heightAnim.animate(0.0f, 0.2f, 2);
-            this.widthAnim.animate(0.0f, 0.2f, 2);
-        }
-
-        boolean isRemoveDone() {
-            return this.removing && this.heightAnim.isDone() && this.widthAnim.isDone();
         }
 
         void updateEffect(MobEffectInstance instance) {
@@ -436,6 +412,19 @@ extends Module {
             this.rowHeight = targetHeight;
             this.widthAnim.animate(targetHeight, 0.3f, 1);
         }
+
+        void startRemove() {
+            if (this.removing) {
+                return;
+            }
+            this.removing = true;
+            this.heightAnim.animate(0.0f, 0.2f, 2);
+            this.widthAnim.animate(0.0f, 0.2f, 2);
+        }
+
+        boolean isRemoveDone() {
+            return this.removing && this.heightAnim.isDone() && this.widthAnim.isDone();
+        }
     }
 
     private static final class Anim {
@@ -452,6 +441,10 @@ extends Module {
 
         float getValue() {
             return this.value;
+        }
+
+        boolean isDone() {
+            return !this.animating;
         }
 
         void setValue(float value) {
@@ -475,10 +468,6 @@ extends Module {
                 t = 0.0f;
             }
             this.value = this.start + (this.target - this.start) * PotionHudModule.ease(this.easing, t);
-        }
-
-        boolean isDone() {
-            return !this.animating;
         }
 
         void animate(float target, float duration, int easing) {

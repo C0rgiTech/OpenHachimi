@@ -1,30 +1,21 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.render.font;
 
 import dev.openhachimi.modules.ClickguiModule;
-
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.openhachimi.modules.ModuleManager;
+import dev.openhachimi.utils.render.font.Glyph;
+import dev.openhachimi.utils.render.font.TrueTypeFont;
 import java.awt.Color;
 import java.nio.ByteBuffer;
 import java.util.Objects;
-import java.util.function.Supplier;
-
-import dev.openhachimi.modules.ModuleManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.ShaderInstance;
-import org.joml.Matrix4f;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 public class Font {
-    private static final byte[] S_711D735B = new byte[]{20, 35, 44, 43, 46, 46, 35};  // XOR0x42 "Vanilla"
-    private static final byte[] S_799994CD = new byte[]{114, 115, 112, 113, 118, 119, 116, 117, 122, 123, 35, 32, 33, 38, 39, 36, 41, 46, 47, 44, 45, 48};  // XOR0x42 "0123456789abcdefklmnor"
     private final TrueTypeFont font;
     private final TrueTypeFont[] blocks;
     private final int[] colorCode = new int[32];
@@ -45,19 +36,80 @@ public class Font {
         this.setupMinecraftColorcodes();
     }
 
+    private boolean useVanilla() {
+        if (this.font == null) {
+            return true;
+        }
+        if (!this.font.isPackOk()) {
+            return true;
+        }
+        return ModuleManager.getModule(ClickguiModule.class) != null && ModuleManager.getModule(ClickguiModule.class).fontMode.isMode("Vanilla");
+    }
+
+    private boolean useBlocks() {
+        return this.blocks != null && this.blocks.length > 0;
+    }
+
+    private void drawGlyph(GuiGraphics graphics, TrueTypeFont blk, Glyph c, double renderX, double renderY, int color) {
+        Identifier texture = blk.id();
+        if (texture == null) {
+            return;
+        }
+        float glyphX = (float)(renderX + (double)c.x0);
+        float glyphY = (float)(renderY + (double)c.y0);
+        int glyphW = Math.round(c.x1 - c.x0);
+        int glyphH = Math.round(c.y1 - c.y0);
+        if (glyphW <= 0 || glyphH <= 0) {
+            return;
+        }
+        int atlas = blk.getAtlasSize();
+        int px = (int)Math.floor(glyphX);
+        int py = (int)Math.floor(glyphY);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(glyphX - (float)px, glyphY - (float)py);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, px, py, c.u0 * (float)atlas, c.v0 * (float)atlas, glyphW, glyphH, atlas, atlas, color);
+        graphics.pose().popMatrix();
+    }
+
+    private TrueTypeFont blockFor(int code) {
+        if (!this.useBlocks()) {
+            return this.font;
+        }
+        TrueTypeFont[] arr = this.blocks;
+        for (int i = 0; i < arr.length; ++i) {
+            TrueTypeFont b = arr[i];
+            if (b == null || code < b.getFrom() || code > b.getTo()) continue;
+            return b;
+        }
+        return this.font;
+    }
+
+    private boolean glyphReady() {
+        return this.font != null && this.font.id() != null;
+    }
+
+    public TrueTypeFont[] getBlocks() {
+        return this.blocks;
+    }
+
+    public TrueTypeFont getFont() {
+        return this.font;
+    }
+
+    public int getHeight() {
+        return (int)this.font.getHeight();
+    }
+
+    public float drawString(GuiGraphics graphics, String text, double x, double y, int color) {
+        return this.drawString(graphics, text, x, y, color, false);
+    }
+
     public float drawString(GuiGraphics graphics, String text, double x, double y, int color, boolean shadow) {
         if (text == null) {
             return 0.0f;
         }
-        if (this.useVanilla()) {
-            double d = this.font.getHeight();
-            Objects.requireNonNull(Minecraft.getInstance().font);
-            float scale = (float)(d / 9.0);
-            graphics.pose().pushPose();
-            graphics.pose().scale(scale, scale, 1.0f);
-            int endX = graphics.drawString(Minecraft.getInstance().font, text, (int)(x / (double)scale), (int)(y / (double)scale), color, shadow);
-            graphics.pose().popPose();
-            return (float)endX * scale;
+        if (this.useVanilla() || !this.glyphReady()) {
+            return this.drawVanilla(graphics, text, x, y, color, shadow);
         }
         if ((color & 0xFC000000) == 0) {
             color |= 0xFF000000;
@@ -65,30 +117,13 @@ public class Font {
         if (shadow) {
             color = (color & 0xFCFCFC) >> 2 | color & 0xFF000000;
         }
-        graphics.flush();
-        graphics.pose().pushPose();
-        Matrix4f matrix = graphics.pose().last().pose();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
-        RenderSystem.setShader((Supplier)new Supplier<ShaderInstance>(){
-
-            @Override
-            public ShaderInstance get() {
-                return GameRenderer.getPositionTexColorShader();
-            }
-        });
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder bufferBuilder = null;
-        TrueTypeFont boundBlock = null;
         Color currentColor = new Color(color, true);
         double renderY = y + (double)(this.font.getAscent() * this.font.getScale());
         double renderX = x;
-        float scale = 1.0f;
         int size = text.length();
         for (int i = 0; i < size; ++i) {
             char code = text.charAt(i);
-            if (code == '§' && i + 1 < size) {
+            if (code == '\u00a7' && i + 1 < size) {
                 char ctrl = text.charAt(i + 1);
                 if ((ctrl == 'x' || ctrl == 'X') && i + 13 < size && TrueTypeFont.isLegacyHexColorSequence(text, i)) {
                     int rgb;
@@ -111,53 +146,10 @@ public class Font {
             TrueTypeFont blk = this.blockFor(code);
             Glyph c = blk.metricsFor(code);
             if (c == null) continue;
-            if (blk != boundBlock) {
-                if (boundBlock != null) {
-                    tesselator.end();
-                }
-                RenderSystem.setShaderTexture((int)0, (int)blk.texture.getId());
-                bufferBuilder = tesselator.getBuilder();
-                bufferBuilder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                boundBlock = blk;
-            }
-            int r = currentColor.getRed();
-            int g = currentColor.getGreen();
-            int b = currentColor.getBlue();
-            int a = currentColor.getAlpha();
-            float x0 = (float)(renderX + (double)(c.x0 * scale));
-            float y0 = (float)(renderY + (double)(c.y0 * scale));
-            float x1 = (float)(renderX + (double)(c.x1 * scale));
-            float y1 = (float)(renderY + (double)(c.y1 * scale));
-            bufferBuilder.vertex(matrix, x0, y1, 0.0f).uv(c.u0, c.v1).color(r, g, b, a).endVertex();
-            bufferBuilder.vertex(matrix, x1, y1, 0.0f).uv(c.u1, c.v1).color(r, g, b, a).endVertex();
-            bufferBuilder.vertex(matrix, x1, y0, 0.0f).uv(c.u1, c.v0).color(r, g, b, a).endVertex();
-            bufferBuilder.vertex(matrix, x0, y0, 0.0f).uv(c.u0, c.v0).color(r, g, b, a).endVertex();
-            renderX += (double)c.xAdvance * (double)scale;
+            this.drawGlyph(graphics, blk, c, renderX, renderY, currentColor.getRGB());
+            renderX += (double)c.xAdvance;
         }
-        if (boundBlock != null) {
-            tesselator.end();
-        }
-        RenderSystem.disableBlend();
-        graphics.pose().popPose();
         return (float)renderX;
-    }
-
-    public float drawString(GuiGraphics graphics, String text, double x, double y, int color) {
-        if (this.useVanilla()) {
-            double d = this.font.getHeight();
-            Objects.requireNonNull(Minecraft.getInstance().font);
-            float scale = (float)(d / 9.0);
-            graphics.pose().pushPose();
-            graphics.pose().scale(scale, scale, 1.0f);
-            int endX = graphics.drawString(Minecraft.getInstance().font, text, (int)(x / (double)scale), (int)(y / (double)scale), color, false);
-            graphics.pose().popPose();
-            return (float)endX * scale;
-        }
-        return this.drawString(graphics, text, x, y, color, false);
-    }
-
-    public int getHeight() {
-        return (int)this.font.getHeight();
     }
 
     public int getStringWidth(String text) {
@@ -182,51 +174,16 @@ public class Font {
         return (int)Math.round(width);
     }
 
-    public TrueTypeFont getFont() {
-        return this.font;
-    }
-
-    public TrueTypeFont[] getBlocks() {
-        return this.blocks;
-    }
-
-    private boolean useVanilla() {
-        if (this.font == null) {
-            return true;
-        }
-        if (!this.font.isPackOk()) {
-            return true;
-        }
-        return ModuleManager.getModule(ClickguiModule.class) != null && ModuleManager.getModule(ClickguiModule.class).fontMode.isMode("Vanilla");
-    }
-
-    private boolean useBlocks() {
-        return this.blocks != null && this.blocks.length > 0;
-    }
-
-    private TrueTypeFont blockFor(int code) {
-        if (!this.useBlocks()) {
-            return this.font;
-        }
-        TrueTypeFont[] arr = this.blocks;
-        for (int i = 0; i < arr.length; ++i) {
-            TrueTypeFont b = arr[i];
-            if (b == null || code < b.getFrom() || code > b.getTo()) continue;
-            return b;
-        }
-        return this.font;
+    private float vanillaScale() {
+        double d = this.font.getHeight();
+        Objects.requireNonNull(Minecraft.getInstance().font);
+        float scale = (float)(d / 9.0);
+        return scale < 0.05f ? 0.05f : scale;
     }
 
     public float drawStringWithShadow(GuiGraphics graphics, String text, double x, double y, int color) {
-        if (this.useVanilla()) {
-            double d = this.font.getHeight();
-            Objects.requireNonNull(Minecraft.getInstance().font);
-            float scale = (float)(d / 9.0);
-            graphics.pose().pushPose();
-            graphics.pose().scale(scale, scale, 1.0f);
-            int endX = graphics.drawString(Minecraft.getInstance().font, text, (int)(x / (double)scale), (int)(y / (double)scale), color, true);
-            graphics.pose().popPose();
-            return (float)endX * scale;
+        if (this.useVanilla() || !this.glyphReady()) {
+            return this.drawVanilla(graphics, text, x, y, color, true);
         }
         float shadowWidth = this.drawString(graphics, text, x + 0.5, y + 0.5, color, true);
         return Math.max(shadowWidth, this.drawString(graphics, text, x, y, color, false));
@@ -248,6 +205,15 @@ public class Font {
             }
             this.colorCode[index] = (red & 0xFF) << 16 | (green & 0xFF) << 8 | blue & 0xFF;
         }
+    }
+
+    private float drawVanilla(GuiGraphics graphics, String text, double x, double y, int color, boolean shadow) {
+        float scale = this.vanillaScale();
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(scale, scale);
+        graphics.drawString(Minecraft.getInstance().font, text, (int)(x / (double)scale), (int)(y / (double)scale), color, shadow);
+        graphics.pose().popMatrix();
+        return (float)(x + (double)Minecraft.getInstance().font.width(text) * (double)scale);
     }
 }
 

@@ -1,24 +1,18 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
-import dev.openhachimi.event.EventRegistrar;
+import com.google.gson.JsonObject;
+import dev.openhachimi.event.ModuleEventBus;
 import dev.openhachimi.hud.Notifications;
+import dev.openhachimi.modules.Category;
 import dev.openhachimi.settings.BooleanSetting;
 import dev.openhachimi.settings.Setting;
-
-import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.player.Input;
-import net.minecraft.network.protocol.Packet;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
 
 public class Module {
-    private static final byte[] S_900F73A = new byte[]{10, 43, 38, 39, 98, 43, 44, 98, 3, 48, 48, 35, 59, 14, 43, 49, 54};  // XOR0x42 "Hide in ArrayList"
     public String name;
     public boolean enabled;
     public boolean expanded;
@@ -38,20 +32,10 @@ public class Module {
         this.expanded = false;
     }
 
-    public void onDisable() {
-    }
-
     public void onEnable() {
     }
 
-    public boolean shouldRender2DWhenDisabled() {
-        return false;
-    }
-
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-    }
-
-    public void onTick() {
+    public void onDisable() {
     }
 
     public void toggle() {
@@ -76,45 +60,67 @@ public class Module {
         }
     }
 
-    public void onPreTick() {
-    }
-
-    public boolean onIncomingPacket(Packet<?> packet) {
-        return false;
-    }
-
-    public void onWorldChange() {
-    }
-
-    public void onRender3D() {
-    }
-
-    public boolean onOutgoingPacket(Packet<?> packet) {
-        return false;
-    }
-
-    public void onSlowdown(EventRegistrar.SlowdownEvent event) {
-    }
-
-    public void onRender2D(GuiGraphics graphics, float partialTick) {
-    }
-
-    public void onUseItem(EventRegistrar.UseItemEvent event) {
-    }
-
-    public void onMovementInput(Input input) {
-    }
-
-    public void onKeyPressed(int keyCode) {
-    }
-
-    public void onAttackEntity(AttackEntityEvent event) {
-    }
-
-    public void onAttackSlowdown(EventRegistrar.AttackSlowdownEvent event) {
-    }
-
     public void prepareSettings(JsonObject values) {
+    }
+
+    public boolean shouldRender2DWhenDisabled() {
+        return false;
+    }
+
+    protected final void subscribeIncoming(ModuleEventBus.PacketHandler h) {
+        ModuleEventBus.add(ModuleEventBus.INCOMING, this, h);
+    }
+
+    protected final void subscribeKeyPressed(ModuleEventBus.KeyHandler h) {
+        ModuleEventBus.add(ModuleEventBus.KEY_PRESSED, this, h);
+    }
+
+    protected final void subscribeAttackSlowdown(ModuleEventBus.AttackSlowdownHandler h) {
+        ModuleEventBus.add(ModuleEventBus.ATTACK_SLOWDOWN, this, h);
+    }
+
+    protected final void subscribeRender3D(ModuleEventBus.Render3DHandler h) {
+        ModuleEventBus.add(ModuleEventBus.RENDER_3D, this, h);
+    }
+
+    protected final void subscribeRender2D(ModuleEventBus.Render2DHandler h) {
+        ModuleEventBus.add(ModuleEventBus.RENDER_2D, this, h);
+    }
+
+    protected final void subscribeOutgoing(ModuleEventBus.PacketHandler h) {
+        ModuleEventBus.add(ModuleEventBus.OUTGOING, this, h);
+    }
+
+    protected final void subscribeMovementInput(ModuleEventBus.MovementHandler h) {
+        ModuleEventBus.add(ModuleEventBus.MOVEMENT_INPUT, this, h);
+    }
+
+    protected final void subscribeSlowdown(ModuleEventBus.SlowdownHandler h) {
+        ModuleEventBus.add(ModuleEventBus.SLOWDOWN, this, h);
+    }
+
+    protected final void subscribePreTick(ModuleEventBus.TickHandler h) {
+        ModuleEventBus.add(ModuleEventBus.PRE_TICK, this, h);
+    }
+
+    protected final void subscribeUseItem(ModuleEventBus.UseItemHandler h) {
+        ModuleEventBus.add(ModuleEventBus.USE_ITEM, this, h);
+    }
+
+    protected final void subscribeAttackEntity(ModuleEventBus.AttackEntityHandler h) {
+        ModuleEventBus.add(ModuleEventBus.ATTACK_ENTITY, this, h);
+    }
+
+    protected final void subscribeWorldChange(ModuleEventBus.WorldHandler h) {
+        ModuleEventBus.add(ModuleEventBus.WORLD_CHANGE, this, h);
+    }
+
+    protected final void subscribeTick(ModuleEventBus.TickHandler h) {
+        ModuleEventBus.add(ModuleEventBus.TICK, this, h);
+    }
+
+    protected final void subscribePlayerTick(ModuleEventBus.PlayerTickHandler h) {
+        ModuleEventBus.add(ModuleEventBus.PLAYER_TICK, this, h);
     }
 }
 

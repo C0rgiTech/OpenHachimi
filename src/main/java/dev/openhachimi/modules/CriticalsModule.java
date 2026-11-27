@@ -1,20 +1,25 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.KillauraModule;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.VelocityModule;
+import dev.openhachimi.utils.player.PlayerPhaseContext;
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 
 public class CriticalsModule
 extends Module {
-    private static final byte[] S_E859C94 = new byte[]{1, 48, 43, 54, 43, 33, 35, 46, 49};  // XOR0x42 "Criticals"
     private int state = 0;
     private int hitCount = 0;
 
     public CriticalsModule() {
         super("Criticals", Category.COMBAT);
+        this.subscribeAttackEntity(this::hAttackEntity);
+        this.subscribePlayerTick(this::hPlayerTick);
     }
 
     @Override
@@ -27,9 +32,8 @@ extends Module {
         this.hitCount = 0;
     }
 
-    @Override
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) {
+    private void hPlayerTick(PlayerPhaseContext event) {
+        if (event.phase != PlayerPhaseContext.Phase.START) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -37,7 +41,7 @@ extends Module {
             return;
         }
         if (this.state == 0) {
-            if (KillauraModule.INSTANCE != null && KillauraModule.INSTANCE.enabled && KillauraModule.INSTANCE.attacks > 0 && !mc.player.onGround() && mc.player.fallDistance > 0.0f && mc.player.isSprinting()) {
+            if (KillauraModule.INSTANCE != null && KillauraModule.INSTANCE.enabled && KillauraModule.INSTANCE.attacks > 0 && !mc.player.onGround() && mc.player.fallDistance > 0.0 && mc.player.isSprinting()) {
                 if (VelocityModule.INSTANCE != null && VelocityModule.INSTANCE.enabled && (VelocityModule.delay || VelocityModule.jump)) {
                     return;
                 }
@@ -53,8 +57,7 @@ extends Module {
         }
     }
 
-    @Override
-    public void onAttackEntity(AttackEntityEvent event) {
+    private void hAttackEntity(AttackEntityEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || event.getEntity() != mc.player) {
             return;

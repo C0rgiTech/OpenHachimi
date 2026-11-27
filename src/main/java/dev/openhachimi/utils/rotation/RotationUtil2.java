@@ -1,5 +1,5 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.utils.rotation;
 
@@ -19,23 +19,18 @@ public final class RotationUtil2 {
         return Mth.wrapDegrees((float)degrees);
     }
 
-    public static float rotateToYaw(float speed, float currentYaw, float targetYaw) {
-        return RotationUtil2.updateRotation(currentYaw, targetYaw, speed);
-    }
-
-    public static float updateRotation(float current, float target, float maxDelta) {
-        float delta = Mth.wrapDegrees((float)(target - current));
-        if (delta > maxDelta) {
-            delta = maxDelta;
+    public static float[] fixGcd(float yaw, float pitch, float lastYaw, float lastPitch) {
+        double sensitivity = (Double)RotationUtil2.mc.options.sensitivity().get();
+        float f = (float)(sensitivity * 0.6 + 0.2);
+        float gcd = f * f * f * 1.2f;
+        if (gcd < 1.0E-4f) {
+            return new float[]{yaw, pitch};
         }
-        if (delta < -maxDelta) {
-            delta = -maxDelta;
-        }
-        return current + delta;
-    }
-
-    public static float angleDiff(float a, float b) {
-        return Mth.wrapDegrees((float)(b - a));
+        float deltaYaw = yaw - lastYaw;
+        float deltaPitch = pitch - lastPitch;
+        float fixedYaw = lastYaw + (deltaYaw - deltaYaw % gcd);
+        float fixedPitch = lastPitch + (deltaPitch - deltaPitch % gcd);
+        return new float[]{fixedYaw, fixedPitch};
     }
 
     public static float[] toDelta(double dx, double dy, double dz) {
@@ -43,6 +38,10 @@ public final class RotationUtil2 {
         float yaw = (float)(Mth.atan2((double)dz, (double)dx) * 57.29577951308232) - 90.0f;
         float pitch = (float)(-(Mth.atan2((double)dy, (double)dist) * 57.29577951308232));
         return new float[]{Mth.wrapDegrees((float)yaw), pitch};
+    }
+
+    public static float angleDiff(float a, float b) {
+        return Mth.wrapDegrees((float)(b - a));
     }
 
     public static boolean inFov(Entity entity, float fov) {
@@ -65,18 +64,13 @@ public final class RotationUtil2 {
         return Math.sqrt(yawDiff * yawDiff + pitchDiff * pitchDiff);
     }
 
-    public static float[] fixGcd(float yaw, float pitch, float lastYaw, float lastPitch) {
-        double sensitivity = (Double) RotationUtil2.mc.options.sensitivity().get();
-        float f = (float)(sensitivity * 0.6 + 0.2);
-        float gcd = f * f * f * 1.2f;
-        if (gcd < 1.0E-4f) {
-            return new float[]{yaw, pitch};
+    public static float[] toEntity(Entity entity) {
+        if (RotationUtil2.mc.player == null || entity == null) {
+            return new float[]{0.0f, 0.0f};
         }
-        float deltaYaw = yaw - lastYaw;
-        float deltaPitch = pitch - lastPitch;
-        float fixedYaw = lastYaw + (deltaYaw - deltaYaw % gcd);
-        float fixedPitch = lastPitch + (deltaPitch - deltaPitch % gcd);
-        return new float[]{fixedYaw, fixedPitch};
+        Vec3 eye = RotationUtil2.mc.player.getEyePosition(1.0f);
+        Vec3 target = new Vec3(entity.getX(), entity.getY() + (double)entity.getEyeHeight(), entity.getZ());
+        return RotationUtil2.toTarget(eye, target);
     }
 
     public static float[] toTarget(Vec3 eye, Vec3 target) {
@@ -89,13 +83,29 @@ public final class RotationUtil2 {
         return new float[]{Mth.wrapDegrees((float)yaw), pitch};
     }
 
-    public static float[] toEntity(Entity entity) {
-        if (RotationUtil2.mc.player == null || entity == null) {
-            return new float[]{0.0f, 0.0f};
+    public static Vec3 look(float yaw, float pitch) {
+        float yawRad = -yaw * ((float)Math.PI / 180) - (float)Math.PI;
+        float pitchRad = -pitch * ((float)Math.PI / 180);
+        float cosPitch = -Mth.cos((double)pitchRad);
+        return new Vec3((double)(Mth.sin((double)yawRad) * cosPitch), (double)Mth.sin((double)pitchRad), (double)(Mth.cos((double)yawRad) * cosPitch));
+    }
+
+    public static Vec3 look() {
+        if (RotationUtil2.mc.player == null) {
+            return Vec3.ZERO;
         }
-        Vec3 eye = RotationUtil2.mc.player.getEyePosition(1.0f);
-        Vec3 target = new Vec3(entity.getX(), entity.getY() + (double)entity.getEyeHeight(), entity.getZ());
-        return RotationUtil2.toTarget(eye, target);
+        return RotationUtil2.look(RotationUtil2.mc.player.getYRot(), RotationUtil2.mc.player.getXRot());
+    }
+
+    public static float updateRotation(float current, float target, float maxDelta) {
+        float delta = Mth.wrapDegrees((float)(target - current));
+        if (delta > maxDelta) {
+            delta = maxDelta;
+        }
+        if (delta < -maxDelta) {
+            delta = -maxDelta;
+        }
+        return current + delta;
     }
 
     public static float[] toBlock(BlockPos pos, float partialTicks) {
@@ -104,7 +114,7 @@ public final class RotationUtil2 {
         }
         Vec3 move = RotationUtil2.mc.player.getDeltaMovement();
         double px = RotationUtil2.mc.player.getX() + move.x * (double)partialTicks;
-        double py = RotationUtil2.mc.player.getY() + (double) RotationUtil2.mc.player.getEyeHeight() + move.y * (double)partialTicks;
+        double py = RotationUtil2.mc.player.getY() + (double)RotationUtil2.mc.player.getEyeHeight() + move.y * (double)partialTicks;
         double pz = RotationUtil2.mc.player.getZ() + move.z * (double)partialTicks;
         double dx = (double)pos.getX() - px + 0.5;
         double dy = (double)pos.getY() - py + 0.5;
@@ -112,18 +122,8 @@ public final class RotationUtil2 {
         return RotationUtil2.toDelta(dx, dy, dz);
     }
 
-    public static Vec3 look(float yaw, float pitch) {
-        float yawRad = -yaw * ((float)Math.PI / 180) - (float)Math.PI;
-        float pitchRad = -pitch * ((float)Math.PI / 180);
-        float cosPitch = -Mth.cos((float)pitchRad);
-        return new Vec3((double)(Mth.sin((float)yawRad) * cosPitch), (double)Mth.sin((float)pitchRad), (double)(Mth.cos((float)yawRad) * cosPitch));
-    }
-
-    public static Vec3 look() {
-        if (RotationUtil2.mc.player == null) {
-            return Vec3.ZERO;
-        }
-        return RotationUtil2.look(RotationUtil2.mc.player.getYRot(), RotationUtil2.mc.player.getXRot());
+    public static float rotateToYaw(float speed, float currentYaw, float targetYaw) {
+        return RotationUtil2.updateRotation(currentYaw, targetYaw, speed);
     }
 }
 

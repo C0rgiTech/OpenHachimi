@@ -1,13 +1,15 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
+import dev.openhachimi.modules.NicknameModule;
 import dev.openhachimi.settings.NumberSetting;
-import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.utils.render.RenderUtil;
+import dev.openhachimi.utils.render.font.Font;
 import dev.openhachimi.utils.render.font.FontManager;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -17,23 +19,15 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.world.scores.Score;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.Team;
 
 public class ScoreboardhudModule
 extends Module {
-    private static final byte[] S_50DB8A3 = new byte[]{17, 33, 45, 48, 39, 32, 45, 35, 48, 38, 10, 55, 38};  // XOR0x42 "ScoreboardHud"
-    private static final byte[] S_56CAF42B = new byte[]{13, 36, 36, 49, 39, 54, 98, 26};  // XOR0x42 "Offset X"
-    private static final byte[] S_56CAF42C = new byte[]{13, 36, 36, 49, 39, 54, 98, 27};  // XOR0x42 "Offset Y"
-    private static final byte[] S_4C0192A = new byte[]{17, 33, 35, 46, 39};  // XOR0x42 "Scale"
-    private static final byte[] S_1705CF1 = new byte[]{21, 43, 38, 54, 42, 98, 16, 35, 54, 43, 45};  // XOR0x42 "Width Ratio"
-    private static final byte[] S_28F29FD2 = new byte[]{10, 39, 43, 37, 42, 54, 98, 16, 35, 54, 43, 45};  // XOR0x42 "Height Ratio"
-    private static final byte[] S_23 = new byte[]{97};
-    private static final byte[] S_726 = new byte[]{120, 98};  // XOR0x42 ": "
-    private static final byte[] S_0 = new byte[0];
     public static ScoreboardhudModule instance;
     private static final float ROW_HEIGHT = 9.0f;
     private static final float FONT_HEIGHT = 9.0f;
@@ -46,6 +40,7 @@ extends Module {
 
     public ScoreboardhudModule() {
         super("ScoreboardHud", Category.RENDER);
+        this.subscribeRender2D(this::hRender2D);
         instance = this;
         this.offsetX.setVisible(() -> false);
         this.offsetY.setVisible(() -> false);
@@ -70,10 +65,52 @@ extends Module {
         return module != null && module.enabled;
     }
 
+    private void hRender2D(GuiGraphics graphics, float partialTick) {
+        this.render(graphics);
+    }
+
+    private String toLegacy(Component component) {
+        if (component == null) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder();
+        List<Component> runs = component.toFlatList();
+        for (Component run : runs) {
+            ChatFormatting matched;
+            String text = run.getString();
+            if (text.isEmpty()) continue;
+            TextColor color = run.getStyle().getColor();
+            if (color != null && (matched = ScoreboardhudModule.match(color.getValue())) != null) {
+                builder.append('\u00a7').append(matched.getChar());
+            }
+            builder.append(text);
+        }
+        return builder.toString();
+    }
+
+    private void drawText(GuiGraphics graphics, Font font, String text, float x, float y, float scale, float ratioX, float ratioY) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(scale * ratioX, scale * ratioY);
+        font.drawString(graphics, text, 0.0, 0.0, -1, false);
+        graphics.pose().popMatrix();
+    }
+
+    private static float scaleFor(Font font) {
+        int height = font.getHeight();
+        if (height <= 0) {
+            return 0.0f;
+        }
+        return 9.0f / (float)height;
+    }
+
     public boolean render(GuiGraphics graphics) {
         float titleWidth;
         Objective shown;
-        int slot;
+        DisplaySlot slot;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             return false;
@@ -85,17 +122,17 @@ extends Module {
         Scoreboard scoreboard = mc.level.getScoreboard();
         PlayerTeam team = scoreboard.getPlayersTeam(mc.player.getScoreboardName());
         Objective objective = null;
-        if (team != null && (slot = team.getColor().getId()) >= 0) {
-            objective = scoreboard.getDisplayObjective(3 + slot);
+        if (team != null && (slot = DisplaySlot.teamColorToSlot((ChatFormatting)team.getColor())) != null) {
+            objective = scoreboard.getDisplayObjective(slot);
         }
-        Objective objective2 = shown = objective != null ? objective : scoreboard.getDisplayObjective(1);
+        Objective objective2 = shown = objective != null ? objective : scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
         if (shown == null) {
             return false;
         }
-        Collection<Score> collection = scoreboard.getPlayerScores(shown);
-        ArrayList<Score> ordered = new ArrayList<Score>();
-        for (Score score : collection) {
-            if (score.getOwner() == null || score.getOwner().startsWith("#")) continue;
+        Collection<PlayerScoreEntry> collection = scoreboard.listPlayerScores(shown);
+        ArrayList<PlayerScoreEntry> ordered = new ArrayList<PlayerScoreEntry>();
+        for (PlayerScoreEntry score : collection) {
+            if (score.owner() == null || score.owner().startsWith("#")) continue;
             ordered.add(score);
         }
         if (ordered.isEmpty()) {
@@ -120,11 +157,11 @@ extends Module {
         ArrayList<String> values = new ArrayList<String>();
         float panelWidth = titleWidth = (float)font.getStringWidth(title) * fontScale * ratioX;
         float colonWidth = (float)font.getStringWidth(": ") * fontScale * ratioX;
-        for (Score score : ordered) {
-            PlayerTeam rowTeam = scoreboard.getPlayersTeam(score.getOwner());
-            MutableComponent line = PlayerTeam.formatNameForTeam((Team)rowTeam, (Component)Component.literal((String)score.getOwner()));
+        for (PlayerScoreEntry score : ordered) {
+            PlayerTeam rowTeam = scoreboard.getPlayersTeam(score.owner());
+            MutableComponent line = PlayerTeam.formatNameForTeam((Team)rowTeam, (Component)Component.literal((String)score.owner()));
             String legacy = this.toLegacy(NicknameModule.rewrite((Component)line));
-            String value = Integer.toString(score.getScore());
+            String value = Integer.toString(score.value());
             names.add(legacy);
             values.add(value);
             panelWidth = Math.max(panelWidth, (float)font.getStringWidth(legacy) * fontScale * ratioX + colonWidth + (float)font.getStringWidth(value) * fontScale * ratioX);
@@ -160,50 +197,6 @@ extends Module {
             this.drawText(graphics, font, ChatFormatting.RED + value, right - padX - valueWidth, textY, fontScale, ratioX, ratioY);
         }
         return true;
-    }
-
-    private String toLegacy(Component component) {
-        if (component == null) {
-            return "";
-        }
-        StringBuilder builder = new StringBuilder();
-        List<Component> runs = component.toFlatList();
-        for (Component run : runs) {
-            ChatFormatting matched;
-            String text = run.getString();
-            if (text.isEmpty()) continue;
-            TextColor color = run.getStyle().getColor();
-            if (color != null && (matched = ScoreboardhudModule.match(color.getValue())) != null) {
-                builder.append('§').append(matched.getChar());
-            }
-            builder.append(text);
-        }
-        return builder.toString();
-    }
-
-    private void drawText(GuiGraphics graphics, Font font, String text, float x, float y, float scale, float ratioX, float ratioY) {
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0.0f);
-        graphics.pose().scale(scale * ratioX, scale * ratioY, 1.0f);
-        font.drawString(graphics, text, 0.0, 0.0, -1, false);
-        graphics.flush();
-        graphics.pose().popPose();
-    }
-
-    private static float scaleFor(Font font) {
-        int height = font.getHeight();
-        if (height <= 0) {
-            return 0.0f;
-        }
-        return 9.0f / (float)height;
-    }
-
-    @Override
-    public void onRender2D(GuiGraphics graphics, float partialTick) {
-        this.render(graphics);
     }
 }
 

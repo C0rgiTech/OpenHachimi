@@ -1,10 +1,9 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.hud;
 
 import dev.openhachimi.modules.TargethudModule;
-
 import net.minecraft.client.gui.GuiGraphics;
 
 public interface RenderableHud {

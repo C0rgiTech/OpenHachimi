@@ -1,17 +1,20 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.modules;
 
+import dev.openhachimi.modules.AutosoupModule;
+import dev.openhachimi.modules.Category;
+import dev.openhachimi.modules.Module;
 import net.minecraft.client.Minecraft;
 
 public class AutosprintModule
 extends Module {
-    private static final byte[] S_5FCA68C9 = new byte[]{3, 55, 54, 45, 17, 50, 48, 43, 44, 54};  // XOR0x42 "AutoSprint"
     Minecraft mc = Minecraft.getInstance();
 
     public AutosprintModule() {
         super("AutoSprint", Category.MOVEMENT);
+        this.subscribeTick(this::hTick);
     }
 
     @Override
@@ -19,8 +22,7 @@ extends Module {
         this.mc.options.keySprint.setDown(false);
     }
 
-    @Override
-    public void onTick() {
+    private void hTick() {
         if (AutosoupModule.SPRINT_LOCK) {
             this.mc.options.keySprint.setDown(false);
             if (this.mc.player != null) {

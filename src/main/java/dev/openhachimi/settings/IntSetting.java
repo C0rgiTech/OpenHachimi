@@ -1,12 +1,12 @@
 /*
- * Decompiled with CFR 0.152.
+ * Decompiled with CFR.
  */
 package dev.openhachimi.settings;
 
+import dev.openhachimi.settings.Setting;
 
 public class IntSetting
 extends Setting<String> {
-    private static final byte[] S_0 = new byte[0];
     public final int maxLength;
 
     public IntSetting(String name, String value, int maxLength) {
@@ -38,12 +38,12 @@ extends Setting<String> {
     }
 
     @Override
-    public void click(int mouseX, int mouseY, int x, int width) {
+    public String getDisplay() {
+        return this.value == null ? "" : (String)this.value;
     }
 
     @Override
-    public String getDisplay() {
-        return this.value == null ? "" : (String)this.value;
+    public void click(int mouseX, int mouseY, int x, int width) {
     }
 }
 
