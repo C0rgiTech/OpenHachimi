@@ -35,9 +35,9 @@ import net.minecraft.world.entity.player.Player;
 public class AntinickModule
 extends Module {
     private static final Map<String, String> nickedPlayers = new ConcurrentHashMap<String, String>();
-    private static final String TARGET_CHANNEL;
+    private static final String TARGET_CHANNEL = null;
     private static final byte[] CHANNEL_BYTES;
-    private static final String HANDLER_NAME;
+    private static final String HANDLER_NAME = null;
     private final List<PayloadDecoder> decoders = Arrays.asList(new PayloadDecoder(){
 
         @Override

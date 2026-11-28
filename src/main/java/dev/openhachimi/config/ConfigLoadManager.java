@@ -6,7 +6,7 @@ package dev.openhachimi.config;
 import dev.openhachimi.config.ConfigManager;
 
 public class ConfigLoadManager {
-    public static final String DEFAULT_PROFILE;
+    public static final String DEFAULT_PROFILE = null;
     private static ConfigLoadManager instance;
     private String currentConfig = "default";
 

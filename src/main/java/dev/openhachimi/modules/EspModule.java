@@ -231,15 +231,15 @@ extends Module {
     private int clipAxis(Vector2f[] src, int count, boolean horizontal, float limit, boolean keepGreater, Vector2f[] dst) {
         int out = 0;
         for (int i = 0; i < count; ++i) {
-            boolean nextInside;
-            boolean curInside;
-            float nextValue;
+
+
+
             Vector2f cur = src[i];
             Vector2f next = src[(i + 1) % count];
             float curValue = horizontal ? cur.x : cur.y;
-            float f = nextValue = horizontal ? next.x : next.y;
-            boolean bl = keepGreater ? curValue >= limit : (curInside = curValue <= limit);
-            boolean bl2 = keepGreater ? nextValue >= limit : (nextInside = nextValue <= limit);
+            float nextValue = horizontal ? next.x : next.y;
+            boolean curInside = keepGreater ? curValue >= limit : curValue <= limit;
+            boolean nextInside = keepGreater ? nextValue >= limit : nextValue <= limit;
             if (curInside) {
                 dst[out++].set((Vector2fc)cur);
             }
@@ -271,11 +271,11 @@ extends Module {
         int out = 0;
         int size = face.length;
         for (int i = 0; i < size; ++i) {
-            boolean nextInside;
+
             Vector4f cur = clipPoints[face[i]];
             Vector4f next = clipPoints[face[(i + 1) % size]];
             boolean curInside = cur.w > 0.02f;
-            boolean bl = nextInside = next.w > 0.02f;
+            boolean nextInside = next.w > 0.02f;
             if (curInside) {
                 this.nearPoly[out++].set((Vector4fc)cur);
             }

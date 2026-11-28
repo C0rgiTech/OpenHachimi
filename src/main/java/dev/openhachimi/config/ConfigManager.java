@@ -28,13 +28,13 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 
 public class ConfigManager {
-    public static final String DIR_NAME;
-    public static final String CONFIG_DIR_NAME;
-    public static final String EXTENSION;
+    public static final String DIR_NAME = null;
+    public static final String CONFIG_DIR_NAME = null;
+    public static final String EXTENSION = null;
     private final String name;
     private final File file;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
-    private static final String CRYPT_KEY;
+    private static final String CRYPT_KEY = null;
 
     public String getName() {
         return this.name;

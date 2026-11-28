@@ -229,7 +229,7 @@ implements RenderableHud {
             this.sweepClock = -0.55f;
         }
         float delta = health - this.prevHealth;
-        if (f < -0.05f) {
+        if (delta < -0.05f) {
             this.spawnChip(delta);
         } else if (delta > 0.45f) {
             this.spawnChip(delta);
@@ -299,9 +299,9 @@ implements RenderableHud {
         int cardBot = ModernTargetHUD.argb((int)(226.0f * fade), ModernTargetHUD.lerpI(26, 62, fl), ModernTargetHUD.lerpI(26, 28, fl), ModernTargetHUD.lerpI(30, 32, fl));
         ModernTargetHUD.fillRounded(g, x, y, animW, h, r, cardTop, cardBot, false);
         if (Math.abs(sp - 1.0f) < 0.03f && this.sweepClock >= 0.0f) {
-            float f2;
+
             float ph = this.sweepClock % 3.8f;
-            if (f2 < 0.9f) {
+            if (ph < 0.9f) {
                 float prog = ph / 0.9f;
                 float env = (float)Math.sin(Math.PI * (double)prog);
                 g.enableScissor((int)(x + 2.0f), (int)(y + 2.0f), (int)(x + animW - 2.0f), (int)(y + h - 2.0f));
@@ -397,10 +397,10 @@ implements RenderableHud {
     }
 
     private static float approach(float current, float targetValue, float speed, float dt) {
-        float f;
+
         float factor = 1.0f - (float)Math.exp(-speed * dt);
         current += (targetValue - current) * factor;
-        if (Math.abs(targetValue - f) < 5.0E-4f) {
+        if (Math.abs(targetValue - current) < 5.0E-4f) {
             return targetValue;
         }
         return current;

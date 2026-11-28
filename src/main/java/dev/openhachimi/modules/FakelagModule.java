@@ -20,7 +20,7 @@ import net.minecraft.network.protocol.Packet;
 
 public class FakelagModule
 extends Module {
-    private static final String HANDLER_NAME;
+    private static final String HANDLER_NAME = null;
     private final ListSetting delay = new ListSetting("Delay", 250, 50, 2000);
     private final Queue<Delayed> queue = new ConcurrentLinkedQueue<Delayed>();
     private ChannelDuplexHandler handler;

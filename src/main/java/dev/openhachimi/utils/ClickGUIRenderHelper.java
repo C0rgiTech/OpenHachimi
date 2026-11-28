@@ -69,7 +69,6 @@ public class ClickGUIRenderHelper {
     private static boolean glassReady;
     public static boolean isSearching;
     public static String searchText;
-    private static final String BRAND;
     private static final float TEXT = 0.78f;
     private static final float TEXT_SMALL = 0.62f;
     private static final float SLIDER_START_RATIO = 0.42f;
@@ -936,8 +935,7 @@ public class ClickGUIRenderHelper {
             RoundRectRender.roundedTexture(avatarPose, skin, x + 15.0f, avatarY + 1.0f, 22.0f, 6.0f, 0.625f, 0.125f, 0.125f, 1.0f, 1.0f, 1.0f, 1.0f);
         }
         if (mc != null) {
-            String selfName;
-            String string = NicknameModule.active() ? NicknameModule.plain() : (selfName = mc.getUser() != null ? mc.getUser().getName() : "");
+            String selfName = NicknameModule.active() ? NicknameModule.plain() : (mc.getUser() != null ? mc.getUser().getName() : "");
             if (selfName != null && !selfName.isEmpty()) {
                 boolean colored;
                 float nameY = avatarY + (24.0f - ClickGUIRenderHelper.fontPixel() * 0.72f) / 2.0f;
@@ -1003,9 +1001,6 @@ public class ClickGUIRenderHelper {
                     float toggleY = rowY + (twoLines ? ClickGUIRenderHelper.fontPixel() + 3.0f : (sHeight - 11.0f) / 2.0f);
                     ClickGUIRenderHelper.toggle(g, group.x + group.w - 22.0f, toggleY, alphaMul, bv.animOffset, bv.animAlpha, p);
                 } else if (v instanceof IntSetting) {
-                    float shownScale;
-                    float shownW;
-                    String shown;
                     IntSetting sv = (IntSetting)v;
                     boolean editingNow = editingValue == sv;
                     String display = editingNow ? editBuffer : sv.getDisplay();
@@ -1019,11 +1014,13 @@ public class ClickGUIRenderHelper {
                     if (!ClickGUIRenderHelper.glassControl(g, fieldX, fieldY, fieldW, fieldH, 3.0f, alphaMul, ClickGUIRenderHelper.pillTint(editingNow ? 200 : 150))) {
                         RenderUtil.drawRoundedRect(g, fieldX, fieldY, fieldW, fieldH, 3.0f, ClickGUIRenderHelper.pillFallback(editingNow ? p.inset : p.chip, Math.round(alphaMul * (float)(editingNow ? 200 : 150))));
                     }
-                    String string = display.isEmpty() ? (editingNow ? "" : "type...") : (shown = display);
+                    String shown = display.isEmpty() ? (editingNow ? "" : "type...") : display;
                     if (editingNow) {
                         shown = shown + "_";
                     }
-                    if ((shownW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, shown, shownScale = 0.78f)) > fieldW - 8.0f && shownW > 0.0f) {
+                    float shownScale = 0.78f;
+                    float shownW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, shown, shownScale);
+                    if (shownW > fieldW - 8.0f && shownW > 0.0f) {
                         shownScale = Math.max(0.4f, shownScale * (fieldW - 8.0f) / shownW);
                     }
                     ClickGUIRenderHelper.text(g, FontManager.smallFont, shown, fieldX + 4.0f, fieldY + (fieldH - ClickGUIRenderHelper.fontPixel()) * 0.5f, ClickGUIRenderHelper.fade(editingNow ? p.title : p.value, alphaMul), shownScale);
@@ -1054,10 +1051,10 @@ public class ClickGUIRenderHelper {
                     ColorSetting pv = (ColorSetting)v;
                     String display = pv.getDisplay();
                     float strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
-                    valueY = rowY + (sHeight - ClickGUIRenderHelper.fontPixel()) / 2.0f;
-                    chipH = ClickGUIRenderHelper.fontPixel() + 4.0f;
+                    float valueY = rowY + (sHeight - ClickGUIRenderHelper.fontPixel()) / 2.0f;
+                    float chipH = ClickGUIRenderHelper.fontPixel() + 4.0f;
                     float dot = chipH - 6.0f;
-                    chipW = Math.min(strW + dot + 18.0f, group.w);
+                    float chipW = Math.min(strW + dot + 18.0f, group.w);
                     float chipX = group.x + group.w - chipW;
                     if (!ClickGUIRenderHelper.glassControl(g, chipX, valueY - 2.0f, chipW, chipH, chipH * 0.5f, alphaMul, ClickGUIRenderHelper.pillTint(150))) {
                         RenderUtil.drawRoundedRect(g, chipX, valueY - 2.0f, chipW, chipH, chipH * 0.5f, ClickGUIRenderHelper.pillFallback(p.chip, Math.round(alphaMul * 150.0f)));
@@ -1069,8 +1066,8 @@ public class ClickGUIRenderHelper {
                     ModeSetting mv = (ModeSetting)v;
                     String display = mv.getDisplay();
                     float strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
-                    valueY = rowY + (sHeight - ClickGUIRenderHelper.fontPixel()) / 2.0f;
-                    chipH = ClickGUIRenderHelper.fontPixel() + 4.0f;
+                    float valueY = rowY + (sHeight - ClickGUIRenderHelper.fontPixel()) / 2.0f;
+                    float chipH = ClickGUIRenderHelper.fontPixel() + 4.0f;
                     float chipW = Math.min(strW + 10.0f, group.w);
                     float chipX = group.x + group.w - chipW;
                     float labelX = chipX + Math.max(0.0f, (chipW - strW) * 0.5f);
@@ -1086,10 +1083,10 @@ public class ClickGUIRenderHelper {
                     EnumSetting kv = (EnumSetting)v;
                     boolean binding = bindingValue == v;
                     String display = binding ? "..." : kv.getDisplay();
-                    strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
+                    float strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
                     float valueY = rowY + (sHeight - ClickGUIRenderHelper.fontPixel()) / 2.0f;
                     float chipH = ClickGUIRenderHelper.fontPixel() + 4.0f;
-                    chipW = Math.min(strW + 10.0f, group.w);
+                    float chipW = Math.min(strW + 10.0f, group.w);
                     float chipX = group.x + group.w - chipW;
                     float labelX = chipX + Math.max(0.0f, (chipW - strW) * 0.5f);
                     boolean kvHovered = binding || RenderUtil.isHovering(chipX, valueY - 2.0f, chipW, chipH, mx, my);
@@ -1117,7 +1114,7 @@ public class ClickGUIRenderHelper {
                         display = editBuffer + "_";
                     }
                     percent = Math.max(0.0f, Math.min(1.0f, percent));
-                    strW = ClickGUIRenderHelper.sliderValueWidth(display);
+                    float strW = ClickGUIRenderHelper.sliderValueWidth(display);
                     float trackX = ClickGUIRenderHelper.sliderTrackStart(group, twoLines);
                     float trackW = ClickGUIRenderHelper.sliderTrackWidth(group, display, twoLines);
                     float trackY = ClickGUIRenderHelper.sliderTrackY(rowY, sHeight, twoLines);
@@ -1241,9 +1238,9 @@ public class ClickGUIRenderHelper {
             if (isSearching) {
                 float fieldW = 200.0f;
                 float fieldX = x + width - 14.0f - fieldW;
-                int clickedField = RenderUtil.isHovering(fieldX, y + 8.0f, fieldW, 26.0f, mx, my) ? 1 : 0;
+                boolean clickedField = RenderUtil.isHovering(fieldX, y + 8.0f, fieldW, 26.0f, mx, my);
                 isSearching = clickedField;
-                if (ClickGUIRenderHelper.clickedSearchIconZone(mx, my) || clickedField != 0) {
+                if (ClickGUIRenderHelper.clickedSearchIconZone(mx, my) || clickedField) {
                     return true;
                 }
             }
@@ -1310,7 +1307,7 @@ public class ClickGUIRenderHelper {
                     } else if (v instanceof ColorSetting) {
                         float dot;
                         String display = ((ColorSetting)v).getDisplay();
-                        strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
+                        float strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
                         float chipW = Math.min(strW + (dot = ClickGUIRenderHelper.fontPixel()) + 18.0f, group.w);
                         if (RenderUtil.isHovering(group.x + group.w - chipW, rowY, chipW, sHeight, mx, my)) {
                             v.click(mx, my, (int)group.x, (int)group.w);
@@ -1318,14 +1315,14 @@ public class ClickGUIRenderHelper {
                         }
                     } else if (v instanceof ModeSetting) {
                         String display = ((ModeSetting)v).getDisplay();
-                        strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
+                        float strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
                         if (RenderUtil.isHovering(group.x + group.w - strW - 10.0f, rowY, strW + 14.0f, sHeight, mx, my)) {
                             v.click(mx, my, (int)group.x, (int)group.w);
                             return true;
                         }
                     } else if (v instanceof EnumSetting) {
                         String display = ((EnumSetting)v).getDisplay();
-                        strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
+                        float strW = ClickGUIRenderHelper.textWidth(FontManager.smallFont, display, 0.78f);
                         float chipW = Math.min(strW + 10.0f, group.w);
                         if (RenderUtil.isHovering(group.x + group.w - chipW, rowY, chipW, sHeight, mx, my)) {
                             bindingValue = v;
@@ -1333,7 +1330,7 @@ public class ClickGUIRenderHelper {
                         }
                     } else if (v instanceof NumberSetting || v instanceof ListSetting) {
                         String display = v instanceof NumberSetting ? ((NumberSetting)v).getDisplay() : ((ListSetting)v).getDisplay();
-                        strW = ClickGUIRenderHelper.sliderValueWidth(display);
+                        float strW = ClickGUIRenderHelper.sliderValueWidth(display);
                         float trackX = ClickGUIRenderHelper.sliderTrackStart(group, twoLines);
                         float trackW = ClickGUIRenderHelper.sliderTrackWidth(group, display, twoLines);
                         float trackY = ClickGUIRenderHelper.sliderTrackY(rowY, sHeight, twoLines);

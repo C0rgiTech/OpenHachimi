@@ -237,13 +237,13 @@ public class RenderUtil {
     }
 
     public static float animateSmooth(float current, float target, float speed) {
-        float f;
+
         if (current == target) {
             return current;
         }
         float factor = 1.0f - (float)Math.exp(-speed * deltaTime);
         current += (target - current) * factor;
-        if (Math.abs(target - f) < 0.001f) {
+        if (Math.abs(target - current) < 0.001f) {
             return target;
         }
         return current;

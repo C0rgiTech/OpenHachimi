@@ -539,16 +539,13 @@ public final class BlockCounterDisplay {
             float shift = landing - (this.digitTarget[i] + this.digitPending[i]);
             if (Math.abs(shift) < 1.0E-4f) continue;
             if (i == 0) {
-                n = i;
-                this.digitTarget[n] = this.digitTarget[n] + shift;
+                this.digitTarget[i] = this.digitTarget[i] + shift;
                 this.digitFlash[i] = 1.0f;
-                int n2 = i;
-                this.digitPopVelocity[n2] = this.digitPopVelocity[n2] + 2.25f;
+                this.digitPopVelocity[i] = this.digitPopVelocity[i] + 2.25f;
                 this.digitPending[i] = 0.0f;
                 this.digitReleaseAt[i] = now;
             } else {
-                n = i;
-                this.digitPending[n] = this.digitPending[n] + shift;
+                this.digitPending[i] = this.digitPending[i] + shift;
                 this.digitReleaseAt[i] = now + 46L * (long)(++cascade);
             }
             if (i >= cells) break;

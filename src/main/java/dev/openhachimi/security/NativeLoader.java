@@ -11,7 +11,7 @@ import java.io.InputStream;
 import java.util.Map;
 
 public final class NativeLoader {
-    private static final String DLL_PATH;
+    private static final String DLL_PATH = null;
     private static volatile boolean ready;
     private static volatile String loadError;
     private static File tempFile;
@@ -96,56 +96,43 @@ public final class NativeLoader {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private static byte[] readImage() {
-        block13: {
-            byte[] byArray;
-            InputStream in2 = NativeLoader.class.getResourceAsStream("/assets/hachimi/native/hachimi.dll");
-            if (in2 == null) break block13;
-            try {
-                int n;
+        try (InputStream in = NativeLoader.class.getResourceAsStream("/assets/hachimi/native/hachimi.dll")) {
+            if (in != null) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream(131072);
                 byte[] buf = new byte[65536];
-                while ((n = in2.read(buf)) > 0) {
+                int n;
+                while ((n = in.read(buf)) > 0) {
                     out.write(buf, 0, n);
                 }
-                byArray = out.toByteArray();
+                return out.toByteArray();
             }
-            catch (Throwable throwable) {
-                try {
-                    in2.close();
-                    throw throwable;
-                }
-                catch (Throwable closeFailure) {
-                    // empty catch block
-                }
-            }
-            in2.close();
-            return byArray;
+        } catch (Throwable ignored) {
         }
+
         try {
-            byte[] b = ResourcesList.resources.get("assets/hachimi/native/hachimi.dll");
-            if (b != null && b.length > 64) {
-                return b;
+            byte[] image = ResourcesList.resources.get("assets/hachimi/native/hachimi.dll");
+            if (image != null && image.length > 64) {
+                return image;
             }
-            b = ResourcesList.resources.get("/assets/hachimi/native/hachimi.dll");
-            if (b != null && b.length > 64) {
-                return b;
+            image = ResourcesList.resources.get("/assets/hachimi/native/hachimi.dll");
+            if (image != null && image.length > 64) {
+                return image;
             }
+        } catch (Throwable ignored) {
         }
-        catch (Throwable throwable) {
-            // empty catch block
-        }
+
         try {
-            for (Map.Entry<String, byte[]> e : ResourcesList.resources.entrySet()) {
-                if (e.getKey() == null || !e.getKey().toLowerCase().endsWith("hachimi.dll") || e.getValue() == null || e.getValue().length <= 64) continue;
-                return e.getValue();
+            for (Map.Entry<String, byte[]> entry : ResourcesList.resources.entrySet()) {
+                String name = entry.getKey();
+                byte[] image = entry.getValue();
+                if (name != null && name.toLowerCase().endsWith("hachimi.dll") && image != null && image.length > 64) {
+                    return image;
+                }
             }
-        }
-        catch (Throwable throwable) {
-            // empty catch block
+        } catch (Throwable ignored) {
         }
         return null;
     }
-
     public static int guardScore() {
         if (!ready) {
             return -1;

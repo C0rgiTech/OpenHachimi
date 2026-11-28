@@ -264,22 +264,20 @@ extends Module {
         }
         int out = 0;
         for (int i = 0; i < count; ++i) {
-            float denom;
-            boolean nextIn;
-            boolean curIn;
-            float nextVal;
             Vector2f cur = src[i];
             Vector2f next = src[(i + 1) % count];
             float curVal = xAxis ? cur.x : cur.y;
-            float f = nextVal = xAxis ? next.x : next.y;
-            boolean bl = keepGreater ? curVal >= bound : (curIn = curVal <= bound);
-            boolean bl2 = keepGreater ? nextVal >= bound : (nextIn = nextVal <= bound);
+            float nextVal = xAxis ? next.x : next.y;
+            boolean curIn = keepGreater ? curVal >= bound : curVal <= bound;
+            boolean nextIn = keepGreater ? nextVal >= bound : nextVal <= bound;
             if (curIn) {
                 dst[out++].set((Vector2fc)cur);
             }
-            if (curIn == nextIn || Math.abs(denom = nextVal - curVal) < 1.0E-6f) continue;
+            float denom = nextVal - curVal;
+            if (curIn != nextIn && Math.abs(denom) >= 1.0E-6f) {
             float t = (bound - curVal) / denom;
             dst[out++].set(cur.x + (next.x - cur.x) * t, cur.y + (next.y - cur.y) * t);
+            }
         }
         return out;
     }
@@ -435,4 +433,3 @@ extends Module {
         }
     }
 }
-

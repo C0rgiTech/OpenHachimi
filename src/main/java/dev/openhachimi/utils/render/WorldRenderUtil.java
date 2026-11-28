@@ -4,6 +4,7 @@
 package dev.openhachimi.utils.render;
 
 import dev.openhachimi.utils.render.RenderContext;
+import dev.openhachimi.utils.render.shader.SdfShapeRenderer;
 import org.joml.Matrix4f;
 
 public final class WorldRenderUtil {
@@ -41,6 +42,18 @@ public final class WorldRenderUtil {
             return false;
         }
         float innerRadius = Math.max(inner, 0.0f);
+        if (SdfShapeRenderer.available() && SdfShapeRenderer.ring(centerX, centerY, innerRadius, outer, color)) {
+            return true;
+        }
+        RenderContext.Shape shape = (px, py) -> {
+            float dx = px - centerX;
+            float dy = py - centerY;
+            float dist = (float)Math.sqrt(dx * dx + dy * dy);
+            return innerRadius > 0.0f ? Math.max(dist - outer, innerRadius - dist) : dist - outer;
+        };
+        if (RenderContext.fillShape(centerX - outer, centerY - outer, centerX + outer, centerY + outer, shape, null, color, 0.0f)) {
+            return true;
+        }
         int top = (int)Math.floor(centerY - outer);
         int bottom = (int)Math.ceil(centerY + outer);
         for (int y = top; y < bottom; ++y) {
@@ -67,8 +80,21 @@ public final class WorldRenderUtil {
         float dx = x2 - x1;
         float dy = y2 - y1;
         float length = (float)Math.sqrt(dx * dx + dy * dy);
+        if (SdfShapeRenderer.available() && SdfShapeRenderer.capsule(x1, y1, x2, y2, radius, color)) {
+            return true;
+        }
         if (length < 0.001f) {
             WorldRenderUtil.disc(x1, y1, radius, color);
+            return true;
+        }
+        RenderContext.Shape shape = (px, py) -> {
+            float t = ((px - x1) * dx + (py - y1) * dy) / (length * length);
+            t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+            float ex = px - (x1 + dx * t);
+            float ey = py - (y1 + dy * t);
+            return (float)Math.sqrt(ex * ex + ey * ey) - radius;
+        };
+        if (RenderContext.fillShape(Math.min(x1, x2) - radius, Math.min(y1, y2) - radius, Math.max(x1, x2) + radius, Math.max(y1, y2) + radius, shape, null, color, 0.0f)) {
             return true;
         }
         float nx = -dy / length * radius;
@@ -83,6 +109,17 @@ public final class WorldRenderUtil {
 
     private static void disc(float centerX, float centerY, float radius, int color) {
         if (radius <= 0.0f) {
+            return;
+        }
+        if (SdfShapeRenderer.available() && SdfShapeRenderer.ring(centerX, centerY, 0.0f, radius, color)) {
+            return;
+        }
+        RenderContext.Shape shape = (px, py) -> {
+            float dx = px - centerX;
+            float dy = py - centerY;
+            return (float)Math.sqrt(dx * dx + dy * dy) - radius;
+        };
+        if (RenderContext.fillShape(centerX - radius, centerY - radius, centerX + radius, centerY + radius, shape, null, color, 0.0f)) {
             return;
         }
         int top = (int)Math.floor(centerY - radius);
@@ -213,6 +250,27 @@ public final class WorldRenderUtil {
     }
 
     private static void roundedRect(float x, float y, float width, float height, float topLeft, float topRight, float bottomRight, float bottomLeft, int colorA, int colorB, int axis) {
+        if (SdfShapeRenderer.available() && SdfShapeRenderer.roundedRect(x, y, width, height, topLeft, topRight, bottomRight, bottomLeft, colorA, colorB, axis)) {
+            return;
+        }
+        RenderContext.Shape shape = (px, py) -> RenderContext.roundedBoxDistance(px, py, x, y, width, height, topLeft, topRight, bottomRight, bottomLeft);
+        RenderContext.Shade shade = null;
+        float chunk = 0.0f;
+        if (axis == 1) {
+            float spanHeight = Math.max(height, 0.001f);
+            shade = (px, py) -> RenderContext.lerpColor(colorA, colorB, WorldRenderUtil.clamp01((py - y) / spanHeight));
+        } else if (axis != 0) {
+            float spanWidth = Math.max(width, 0.001f);
+            shade = (px, py) -> RenderContext.lerpColor(colorA, colorB, WorldRenderUtil.clamp01((px - x) / spanWidth));
+            chunk = 1.0f;
+        }
+        if (RenderContext.fillShape(x, y, x + width, y + height, shape, shade, colorA, chunk)) {
+            return;
+        }
+        WorldRenderUtil.roundedRectRows(x, y, width, height, topLeft, topRight, bottomRight, bottomLeft, colorA, colorB, axis);
+    }
+
+    private static void roundedRectRows(float x, float y, float width, float height, float topLeft, float topRight, float bottomRight, float bottomLeft, int colorA, int colorB, int axis) {
         int top = (int)Math.floor(y);
         int bottom = (int)Math.ceil(y + height);
         float bottomEdge = y + height;
@@ -221,18 +279,18 @@ public final class WorldRenderUtil {
             float cy = (float)row + 0.5f - y;
             float left = x;
             if (cy < topLeft && topLeft > 0.0f) {
-                d = topLeft - cy;
+                float d = topLeft - cy;
                 left = x + topLeft - WorldRenderUtil.sqrt(Math.max(topLeft * topLeft - d * d, 0.0f));
             } else if (cy > height - bottomLeft && bottomLeft > 0.0f) {
-                d = cy - (height - bottomLeft);
+                float d = cy - (height - bottomLeft);
                 left = x + bottomLeft - WorldRenderUtil.sqrt(Math.max(bottomLeft * bottomLeft - d * d, 0.0f));
             }
             float right = rightEdge;
             if (cy < topRight && topRight > 0.0f) {
-                d = topRight - cy;
+                float d = topRight - cy;
                 right = rightEdge - topRight + WorldRenderUtil.sqrt(Math.max(topRight * topRight - d * d, 0.0f));
             } else if (cy > height - bottomRight && bottomRight > 0.0f) {
-                d = cy - (height - bottomRight);
+                float d = cy - (height - bottomRight);
                 right = rightEdge - bottomRight + WorldRenderUtil.sqrt(Math.max(bottomRight * bottomRight - d * d, 0.0f));
             }
             if (right <= left) continue;

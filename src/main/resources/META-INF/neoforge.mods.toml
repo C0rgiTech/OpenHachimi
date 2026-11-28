@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="hachimi"
+version="1.21.11-analysis"
+displayName="OpenHachimi 1.21.11 NeoForge Analysis"
+description="Decompiled Hachimi analysis project for Minecraft 1.21.11."
+
+[[dependencies.hachimi]]
+modId="neoforge"
+type="required"
+versionRange="[21.11.48,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.hachimi]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.11]"
+ordering="NONE"
+side="CLIENT"

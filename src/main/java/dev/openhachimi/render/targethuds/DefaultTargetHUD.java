@@ -113,9 +113,9 @@ implements RenderableHud {
         if (this.c2AnimatedHealth == -1.0f) {
             f = realHealth;
         } else {
-            float f2;
+
             float diff = realHealth - this.c2AnimatedHealth;
-            f = Math.abs(f2) < 0.05f ? realHealth : (this.c2AnimatedHealth = this.c2AnimatedHealth + diff * (1.0f - (float)Math.pow(0.5, (double)deltaMillis / 30.0)));
+            f = Math.abs(diff) < 0.05f ? realHealth : (this.c2AnimatedHealth = this.c2AnimatedHealth + diff * (1.0f - (float)Math.pow(0.5, (double)deltaMillis / 30.0)));
         }
         this.c2AnimatedHealth = f;
         String name = NicknameModule.nameFor((Entity)drawTarget, drawTarget.getScoreboardName());

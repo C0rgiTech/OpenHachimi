@@ -404,7 +404,7 @@ extends Module {
         double dz = pearl.getDeltaMovement().z;
         double gravity = 0.03;
         for (int step = 0; step < 1000; ++step) {
-            double d;
+
             BlockHitResult blockHit;
             Vec3 start = new Vec3(x, y, z);
             Vec3 end = new Vec3(x + dx, y + dy, z + dz);
@@ -433,7 +433,7 @@ extends Module {
             x += dx;
             z += dz;
             y += dy;
-            if (d < (double)mc.level.getMinY() - 10.0) break;
+            if (y < (double)mc.level.getMinY() - 10.0) break;
             dx *= 0.99;
             dy *= 0.99;
             dz *= 0.99;

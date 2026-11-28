@@ -342,7 +342,7 @@ extends Module {
     }
 
     private void applyRotation(LocalPlayer player) {
-        boolean strafingAway;
+
         this.updateDrift();
         this.targetX = this.target.getX();
         this.targetY = this.target.getY() + (double)this.target.getBbHeight() * 0.5;
@@ -387,7 +387,7 @@ extends Module {
         double proximityBoost = Math.max(0.0, (9.0 - realDistance) / 2.5 - 2.0);
         horizontalForce += proximityBoost;
         float strafeInput = player.input.getMoveVector().x;
-        boolean bl = targetOnLeft ? strafeInput < 0.0f : (strafingAway = strafeInput > 0.0f);
+        boolean strafingAway = targetOnLeft ? strafeInput < 0.0f : strafeInput > 0.0f;
         if (((Boolean)this.strafeIncrease.get()).booleanValue() && strafingAway) {
             horizontalForce *= 1.6;
         }
@@ -397,10 +397,10 @@ extends Module {
         float horizontalAcceleration = (float)horizontalForce / 90.0f * (targetOnLeft ? -1.0f : 1.0f);
         float verticalAcceleration = (float)verticalForce / 90.0f * (targetAbove ? 1.0f : -1.0f);
         if (horizontalAngleDifference < 5.0) {
-            boolean strafingToward;
+
             horizontalAcceleration = 0.0f;
             this.horizontalVelocity *= 0.7f;
-            boolean bl2 = targetOnLeft ? strafeInput > 0.0f : (strafingToward = strafeInput < 0.0f);
+            boolean strafingToward = targetOnLeft ? strafeInput > 0.0f : strafeInput < 0.0f;
             if (strafingToward) {
                 this.horizontalVelocity *= 0.5f;
             }
